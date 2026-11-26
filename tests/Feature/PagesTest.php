@@ -1,0 +1,40 @@
+<?php
+
+use App\Actions\Games\EliminatePlayer;
+use App\Actions\Games\StartGame;
+use App\Models\Event;
+use App\Models\User;
+use Livewire\Livewire;
+
+test('players can open every page', function (string $routeName) {
+    $player = User::factory()->player()->create();
+
+    $this->actingAs($player)->get(route($routeName))->assertOk();
+})->with(['game', 'standings', 'players', 'history']);
+
+test('the standings rank players by points', function () {
+    [$winner, $loser] = User::factory()->player()->count(2)->create()->all();
+    $game = app(StartGame::class)([$winner->id, $loser->id]);
+    app(EliminatePlayer::class)($game, $loser->id);
+
+    Livewire::actingAs($winner)->test('pages::standings')
+        ->assertSeeInOrder([$winner->username, $loser->username]);
+});
+
+test('the game page shows the next event from the agenda', function () {
+    $player = User::factory()->player()->create();
+    Event::factory()->create(['title' => 'Biljartavond De Klok', 'user_id' => $player->id]);
+
+    Livewire::actingAs($player)->test('pages::game')->assertSee('Biljartavond De Klok');
+});
+
+test('history lists completed games', function () {
+    [$first, $second] = User::factory()->player()->count(2)->create()->all();
+    $game = app(StartGame::class)([$first->id, $second->id]);
+    app(EliminatePlayer::class)($game, $first->id);
+
+    Livewire::actingAs($first)->test('pages::history')
+        ->assertSee($first->username)
+        ->assertSee($second->username)
+        ->assertDontSee('Nog geen wedstrijden gespeeld.');
+});
