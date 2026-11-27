@@ -47,6 +47,19 @@ return [
             'report' => false,
         ],
 
+        /*
+        | De publieke storage van de website. Bekerfoto's komen hier, zodat de
+        | website ze ook toont. Op de VPS staan app en site op dezelfde server.
+        */
+        'tripleb' => [
+            'driver' => 'local',
+            'root' => env('TRIPLEB_STORAGE_PATH', base_path('../TBV-TripleB/storage/app/public')),
+            'url' => rtrim((string) env('TRIPLEB_SITE_URL', 'https://tbv-tripleb.nl'), '/').'/storage',
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

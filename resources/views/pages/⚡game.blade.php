@@ -2,21 +2,30 @@
 
 use App\Actions\Games\CalculatePoints;
 use App\Actions\Games\EliminatePlayer;
+use App\Actions\Games\IsFirstGameOfDay;
+use App\Actions\Games\SaveCupPhoto;
 use App\Actions\Games\SortRemainingPlayers;
 use App\Actions\Games\StartGame;
 use App\Actions\Games\UndoLastElimination;
 use App\Enums\AttendanceStatus;
 use App\Models\Event;
 use App\Models\Game;
+use App\Models\GamePlayer;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Spel')] class extends Component
 {
+    use WithFileUploads;
+
+    public ?TemporaryUploadedFile $cupPhoto = null;
+
     /** @var array<int, int> */
     public array $selectedPlayers = [];
 
@@ -26,13 +35,29 @@ new #[Title('Spel')] class extends Component
     #[On('echo-private:games,GameUpdated')]
     public function refreshGame(): void
     {
-        unset($this->currentGame, $this->lastGame);
+        unset($this->currentGame, $this->lastGame, $this->cupPlayer);
     }
 
     #[Computed]
     public function currentGame(): ?Game
     {
         return Game::query()->inProgress()->with('gamePlayers.user.profile')->latest()->first();
+    }
+
+    /**
+     * Wie de beker wint: de eerste afvaller van de eerste wedstrijd van de dag.
+     * Kijkt naar de lopende wedstrijd, of anders naar de laatst afgeronde.
+     */
+    #[Computed]
+    public function cupPlayer(): ?GamePlayer
+    {
+        $game = $this->currentGame ?? $this->lastGame;
+
+        if (! $game || ! app(IsFirstGameOfDay::class)($game)) {
+            return null;
+        }
+
+        return $game->gamePlayers->firstWhere('position', 1);
     }
 
     #[Computed]
@@ -121,6 +146,32 @@ new #[Title('Spel')] class extends Component
         $this->refreshGame();
     }
 
+    /**
+     * Zodra de foto gemaakt (of gekozen) is, wordt hij meteen opgeslagen.
+     */
+    public function updatedCupPhoto(SaveCupPhoto $saveCupPhoto): void
+    {
+        $this->validate([
+            'cupPhoto' => ['required', 'image', 'max:12288'],
+        ], [
+            'cupPhoto.image' => 'Dit is geen foto.',
+            'cupPhoto.max' => 'De foto is te groot (max. 12 MB).',
+        ]);
+
+        $cupPlayer = $this->cupPlayer;
+
+        if (! $cupPlayer) {
+            $this->addError('cupPhoto', 'Er is (nog) geen bekerwinnaar.');
+
+            return;
+        }
+
+        $saveCupPhoto($cupPlayer, $this->cupPhoto);
+
+        $this->reset('cupPhoto');
+        $this->refreshGame();
+    }
+
     public function undo(UndoLastElimination $undoLastElimination): void
     {
         if ($this->currentGame) {
@@ -167,6 +218,10 @@ new #[Title('Spel')] class extends Component
 
         @if ($game = $this->currentGame)
             {{-- Lopende wedstrijd --}}
+            @if ($this->cupPlayer)
+                <x-cup-photo :game-player="$this->cupPlayer" class="mb-6" />
+            @endif
+
             <div class="mb-4 flex items-center gap-3">
                 <div class="h-px flex-1 bg-slate-700"></div>
                 <div class="rounded-full border border-slate-700 bg-panel px-5 py-2 text-sm">
@@ -205,9 +260,10 @@ new #[Title('Spel')] class extends Component
                     <div class="text-sm">
                         @foreach ($eliminated as $gamePlayer)
                             <div wire:key="eliminated-{{ $gamePlayer->id }}" class="flex items-center gap-3 border-b border-slate-700/70 py-3 last:border-0">
-                                <i @class(['h-7 w-1 rounded-full', 'bg-amber-400' => $gamePlayer->hasWonCup(), 'bg-slate-500' => ! $gamePlayer->hasWonCup()])></i>
+                                @php($isCupWinner = (bool) $this->cupPlayer?->is($gamePlayer))
+                                <i @class(['h-7 w-1 rounded-full', 'bg-amber-400' => $isCupWinner, 'bg-slate-500' => ! $isCupWinner])></i>
                                 <span class="w-6 text-muted tabular-nums">{{ $gamePlayer->position }}.</span>
-                                <span class="flex-1">{{ $gamePlayer->user->username }} @if ($gamePlayer->hasWonCup()) 🏆 @endif</span>
+                                <span class="flex-1">{{ $gamePlayer->user->username }} @if ($isCupWinner) 🏆 @endif</span>
                                 <b class="tabular-nums">{{ $gamePlayer->points }} pt</b>
                             </div>
                         @endforeach
@@ -216,6 +272,10 @@ new #[Title('Spel')] class extends Component
             @endif
         @else
             {{-- Nieuwe wedstrijd --}}
+            @if ($this->cupPlayer && $this->lastGame?->date->isToday())
+                <x-cup-photo :game-player="$this->cupPlayer" class="mb-6" />
+            @endif
+
             @if ($lastGame = $this->lastGame)
                 <section class="mb-6 rounded-3xl border border-slate-700 bg-panel/90 p-4">
                     <div class="mb-2 flex items-center justify-between">
@@ -230,9 +290,6 @@ new #[Title('Spel')] class extends Component
                                 <b class="tabular-nums">{{ $gamePlayer->points }} pt</b>
                             </div>
                         @endforeach
-                        @if ($cup = $lastGame->gamePlayers->firstWhere('position', 1))
-                            <p class="pt-3 text-muted">🏆 Beker: <span class="font-semibold text-slate-100">{{ $cup->user->username }}</span></p>
-                        @endif
                     </div>
                 </section>
             @endif

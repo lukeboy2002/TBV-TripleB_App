@@ -44,18 +44,25 @@ new #[Title('Historie')] class extends Component
                     <h2 class="font-bold">{{ ucfirst($game->date->translatedFormat('l j F Y')) }}</h2>
                     <span class="text-muted">{{ $game->gamePlayers->count() }} spelers</span>
                 </div>
+                @if ($cupPlayer = $game->gamePlayers->first(fn ($gamePlayer) => $gamePlayer->hasWonCup() && $gamePlayer->cup_photo_path))
+                    <figure class="relative mb-3 overflow-hidden rounded-2xl">
+                        <img src="{{ $cupPlayer->cupPhotoUrl() }}" alt="Bekerfoto van {{ $cupPlayer->user->username }}" loading="lazy" class="aspect-[4/3] w-full object-cover">
+                        <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pt-8 pb-2 text-sm font-bold">🏆 {{ $cupPlayer->user->username }}</figcaption>
+                    </figure>
+                @endif
+
                 @foreach ($game->gamePlayers->sortByDesc('position') as $gamePlayer)
                     <div wire:key="game-{{ $game->id }}-player-{{ $gamePlayer->id }}" class="flex items-center gap-3 border-b border-slate-700/70 py-2 text-sm last:border-0">
                         <i @class([
                             'h-6 w-1 rounded-full',
                             'bg-blue' => $gamePlayer->is_winner,
-                            'bg-amber-400' => $gamePlayer->hasWonCup(),
-                            'bg-slate-600' => ! $gamePlayer->is_winner && ! $gamePlayer->hasWonCup(),
+                            'bg-amber-400' => $cupPlayer?->is($gamePlayer),
+                            'bg-slate-600' => ! $gamePlayer->is_winner && ! $cupPlayer?->is($gamePlayer),
                         ])></i>
                         <span class="flex-1">
                             {{ $gamePlayer->user->username }}
                             @if ($gamePlayer->is_winner) 👑 @endif
-                            @if ($gamePlayer->hasWonCup()) 🏆 @endif
+                            @if ($cupPlayer?->is($gamePlayer)) 🏆 @endif
                         </span>
                         <b class="tabular-nums">{{ $gamePlayer->points }}</b>
                     </div>

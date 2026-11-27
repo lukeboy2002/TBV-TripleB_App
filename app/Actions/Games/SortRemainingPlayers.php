@@ -52,11 +52,10 @@ class SortRemainingPlayers
     {
         return Game::query()
             ->completed()
-            ->whereKeyNot($game->id)
+            ->where('id', '<', $game->id)
             ->whereDate('date', $game->date->toDateString())
-            ->where('completed_at', '<', $game->completed_at ?? now())
             ->with('gamePlayers')
-            ->orderByDesc('completed_at')
+            ->orderByDesc('id')
             ->first();
     }
 }

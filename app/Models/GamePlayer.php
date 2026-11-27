@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Een speler in een wedstrijd. position 1 = als eerste afgevallen (wint de beker),
@@ -40,6 +41,11 @@ class GamePlayer extends Model
     public function hasWonCup(): bool
     {
         return $this->position === 1;
+    }
+
+    public function cupPhotoUrl(): ?string
+    {
+        return $this->cup_photo_path ? Storage::disk('tripleb')->url($this->cup_photo_path) : null;
     }
 
     /**
