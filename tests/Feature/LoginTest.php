@@ -60,3 +60,15 @@ test('a player who gets banned is logged out on the next request', function () {
 
     $this->assertGuest();
 });
+
+test('the admin can log in even though they are not a player', function () {
+    $admin = User::factory()->player('admin')->create();
+
+    Livewire::test('pages::auth.login')
+        ->set('email', $admin->email)
+        ->set('password', 'password')
+        ->call('login')
+        ->assertHasNoErrors();
+
+    $this->assertAuthenticatedAs($admin);
+});

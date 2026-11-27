@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Alleen spelers (rol admin of member, niet geblokkeerd) mogen de app gebruiken.
+ * Alleen admin en members die niet geblokkeerd zijn mogen de app gebruiken.
  * Wie dat niet (meer) is, wordt direct uitgelogd.
  */
 class EnsurePlayer
@@ -17,7 +17,7 @@ class EnsurePlayer
     {
         $user = $request->user();
 
-        if ($user && ! $user->isPlayer()) {
+        if ($user && ! $user->canUseApp()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

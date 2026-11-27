@@ -38,3 +38,12 @@ test('history lists completed games', function () {
         ->assertSee($second->username)
         ->assertDontSee('Nog geen wedstrijden gespeeld.');
 });
+
+test('the admin is not listed as a player', function () {
+    $admin = User::factory()->player('admin')->create(['username' => 'beheerder']);
+    User::factory()->player()->create(['username' => 'albert']);
+
+    foreach (['pages::game', 'pages::standings', 'pages::players'] as $page) {
+        Livewire::actingAs($admin)->test($page)->assertSee('albert')->assertDontSee('beheerder');
+    }
+});

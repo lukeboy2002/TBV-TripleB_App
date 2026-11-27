@@ -39,11 +39,16 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Alleen deze rollen mogen de app gebruiken.
+     * Deze rollen mogen inloggen in de app.
      *
      * @var list<string>
      */
-    public const PLAYER_ROLES = ['admin', 'member'];
+    public const APP_ROLES = ['admin', 'member'];
+
+    /**
+     * Alleen deze rol speelt mee: in lijsten, standen en wedstrijden (de admin dus niet).
+     */
+    public const PLAYER_ROLE = 'member';
 
     /**
      * @return HasOne<Profile, $this>
@@ -72,20 +77,23 @@ class User extends Authenticatable
     }
 
     /**
-     * Spelers: rol admin of member en niet geblokkeerd.
+     * Spelers: rol member en niet geblokkeerd. De admin hoort hier niet bij.
      *
      * @param  Builder<User>  $query
      */
     public function scopePlayers(Builder $query): void
     {
         $query->where('is_banned', false)
-            ->whereHas('roles', fn (Builder $query) => $query->whereIn('name', self::PLAYER_ROLES));
+            ->whereHas('roles', fn (Builder $query) => $query->where('name', self::PLAYER_ROLE));
     }
 
-    public function isPlayer(): bool
+    /**
+     * Mag inloggen: rol admin of member en niet geblokkeerd.
+     */
+    public function canUseApp(): bool
     {
         return ! $this->is_banned
-            && $this->roles()->whereIn('name', self::PLAYER_ROLES)->exists();
+            && $this->roles()->whereIn('name', self::APP_ROLES)->exists();
     }
 
     public function avatarUrl(): ?string

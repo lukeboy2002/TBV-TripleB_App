@@ -102,13 +102,23 @@ test('every change is broadcast so other screens update', function () {
     Event::assertDispatched(GameUpdated::class, fn (GameUpdated $event) => $event->gameId === $game->id && $event->completed);
 });
 
-test('only members and admins count as players', function () {
-    $player = User::factory()->player()->create();
+test('admins and members may use the app, but only members are players', function () {
+    $member = User::factory()->player()->create();
+    $admin = User::factory()->player('admin')->create();
     $outsider = User::factory()->create();
 
-    expect($player->isPlayer())->toBeTrue()
-        ->and($outsider->isPlayer())->toBeFalse();
+    expect($member->canUseApp())->toBeTrue()
+        ->and($admin->canUseApp())->toBeTrue()
+        ->and($outsider->canUseApp())->toBeFalse()
+        ->and(User::query()->players()->pluck('id')->all())->toBe([$member->id]);
 });
+
+test('the admin cannot be added to a game', function () {
+    $member = User::factory()->player()->create();
+    $admin = User::factory()->player('admin')->create();
+
+    app(StartGame::class)([$member->id, $admin->id]);
+})->throws(ValidationException::class);
 
 test('players can start a game and eliminate players from the game page', function () {
     [$antoine, $peter, $jan] = User::factory()->player()->count(3)->create()->all();

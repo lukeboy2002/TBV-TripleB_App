@@ -47,7 +47,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 
         RateLimiter::clear($throttleKey);
 
-        if (! Auth::user()->isPlayer()) {
+        if (! Auth::user()->canUseApp()) {
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
