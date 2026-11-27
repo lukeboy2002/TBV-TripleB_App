@@ -69,7 +69,7 @@ new #[Title('Agenda')] class extends Component
             @php($counts = $this->countsFor($event))
             <a href="{{ route('agenda.show', $event) }}" wire:navigate wire:key="event-{{ $event->id }}"
                class="flex gap-4 rounded-3xl border border-slate-700 bg-panel/90 p-4 hover:border-slate-500">
-                <div class="flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-panel2 py-2">
+                <div class="flex h-16 w-14 shrink-0 flex-col items-center justify-center self-start rounded-2xl bg-panel2">
                     <span class="text-xs font-semibold text-muted uppercase">{{ $event->date->translatedFormat('M') }}</span>
                     <span class="text-2xl font-black tabular-nums">{{ $event->date->format('j') }}</span>
                 </div>
