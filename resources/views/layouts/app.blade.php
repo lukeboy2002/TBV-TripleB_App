@@ -4,56 +4,62 @@
     @include('layouts.head')
 </head>
 <body class="min-h-screen font-sans text-slate-100 antialiased">
-    <div class="mx-auto min-h-screen max-w-md bg-ink pb-28">
-        <header class="flex items-center justify-between px-5 pt-7 pb-5">
-            <a href="{{ route('game') }}" wire:navigate class="flex items-center gap-3">
-                <x-logo />
-                <div>
-                    <p class="text-xl font-extrabold tracking-tight">TripleB</p>
-                    <p class="-mt-0.5 text-sm text-muted">Billiards with friends</p>
-                </div>
-            </a>
-
-            <div class="flex items-center gap-2">
-                <x-avatar :user="auth()->user()" size="h-11 w-11" class="border border-slate-700" />
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" aria-label="Uitloggen" title="Uitloggen" class="rounded-2xl bg-panel2 p-3 text-slate-300 hover:bg-slate-700">
-                        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                </form>
+<div class="mx-auto min-h-screen max-w-md bg-ink pb-28">
+    <header class="flex items-center justify-between px-5 pt-7 pb-5">
+        <a href="{{ route('game') }}" wire:navigate class="flex items-center gap-3">
+            <x-logo/>
+            <div class="text-xl font-extrabold tracking-tight">
+                TBV-TripleB
             </div>
-        </header>
+        </a>
 
-        {{ $slot }}
+        <div class="flex items-center gap-2">
+            <x-avatar :user="auth()->user()" size="h-11 w-11" class="border border-slate-700"/>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" aria-label="Uitloggen" title="Uitloggen"
+                        class="rounded-2xl bg-panel2 p-3 text-slate-300 hover:bg-slate-700">
+                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" stroke-linecap="round"
+                              stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </header>
 
-        <nav class="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink/95 px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur">
-            <div class="grid grid-cols-5">
-                @php
-                    $tabs = [
-                        ['route' => 'game', 'label' => 'Spel', 'icon' => '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3Z"/>', 'fill' => true],
-                        ['route' => 'standings', 'label' => 'Stand', 'icon' => '<rect x="3" y="12" width="5" height="9" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><rect x="17" y="8" width="5" height="13" rx="1"/>', 'fill' => true],
-                        ['route' => 'agenda.index', 'active' => 'agenda.*', 'label' => 'Agenda', 'icon' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>', 'fill' => false],
-                        ['route' => 'players', 'label' => 'Spelers', 'icon' => '<circle cx="9" cy="7" r="4"/><circle cx="17" cy="8" r="3"/><path d="M1 21v-2c0-4 4-6 8-6s8 2 8 6v2Zm15-7c4 0 7 2 7 5v2h-4v-2c0-2-1-4-3-5Z"/>', 'fill' => true],
-                        ['route' => 'history', 'label' => 'Historie', 'icon' => '<path d="M8 21h8M12 17v4M7 4h10l2 8a7 7 0 0 1-14 0l2-8Z"/><path d="M5 7H2v3a4 4 0 0 0 4 4M19 7h3v3a4 4 0 0 1-4 4"/>', 'fill' => false],
-                    ];
-                @endphp
+    {{ $slot }}
 
-                @foreach ($tabs as $tab)
-                    @php($isActive = request()->routeIs($tab['active'] ?? $tab['route']))
-                    <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
-                       @class(['flex flex-col items-center gap-1 text-xs', 'text-blue' => $isActive, 'text-muted hover:text-slate-200' => ! $isActive])>
+    <nav
+        class="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink/95 px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur">
+        <div class="grid grid-cols-5">
+            @php
+                $tabs = [
+                    ['route' => 'game', 'label' => 'Spel', 'icon' => '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3Z"/>', 'fill' => true],
+                    ['route' => 'standings', 'label' => 'Stand', 'icon' => '<rect x="3" y="12" width="5" height="9" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><rect x="17" y="8" width="5" height="13" rx="1"/>', 'fill' => true],
+                    ['route' => 'agenda.index', 'active' => 'agenda.*', 'label' => 'Agenda', 'icon' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>', 'fill' => false],
+                    ['route' => 'players', 'label' => 'Spelers', 'icon' => '<circle cx="9" cy="7" r="4"/><circle cx="17" cy="8" r="3"/><path d="M1 21v-2c0-4 4-6 8-6s8 2 8 6v2Zm15-7c4 0 7 2 7 5v2h-4v-2c0-2-1-4-3-5Z"/>', 'fill' => true],
+                    ['route' => 'history', 'label' => 'Historie', 'icon' => '<path d="M8 21h8M12 17v4M7 4h10l2 8a7 7 0 0 1-14 0l2-8Z"/><path d="M5 7H2v3a4 4 0 0 0 4 4M19 7h3v3a4 4 0 0 1-4 4"/>', 'fill' => false],
+                ];
+            @endphp
+
+            @foreach ($tabs as $tab)
+                @php($isActive = request()->routeIs($tab['active'] ?? $tab['route']))
+                <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
+                    @class(['flex flex-col items-center gap-1 text-xs', 'text-blue' => $isActive, 'text-muted hover:text-slate-200' => ! $isActive])>
                         <span class="relative">
-                            <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor" @else fill="none" stroke="currentColor" stroke-width="2" @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor"
+                                 @else fill="none" stroke="currentColor" stroke-width="2"
+                                 @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
                             @if ($tab['route'] === 'agenda.index')
-                                <livewire:agenda-badge />
+                                <livewire:agenda-badge/>
                             @endif
                         </span>
-                        <span>{{ $tab['label'] }}</span>
-                    </a>
-                @endforeach
-            </div>
-        </nav>
-    </div>
+                    <span>{{ $tab['label'] }}</span>
+                </a>
+            @endforeach
+        </div>
+    </nav>
+</div>
 </body>
 </html>

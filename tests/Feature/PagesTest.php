@@ -47,3 +47,24 @@ test('the admin is not listed as a player', function () {
         Livewire::actingAs($admin)->test($page)->assertSee('albert')->assertDontSee('beheerder');
     }
 });
+
+test('the event card on the game page updates when the agenda changes', function () {
+    $player = User::factory()->player()->create();
+
+    $page = Livewire::actingAs($player)->test('pages::game')->assertDontSee('Kerstbiljart');
+
+    Event::factory()->create(['title' => 'Kerstbiljart']);
+
+    $page->call('refreshNextEvent')->assertSee('Kerstbiljart');
+});
+
+test('the players page updates the number of games after a game', function () {
+    [$first, $second] = User::factory()->player()->count(2)->create()->all();
+
+    $page = Livewire::actingAs($first)->test('pages::players')->assertSeeText('0 wedstrijden');
+
+    $game = app(StartGame::class)([$first->id, $second->id]);
+    app(EliminatePlayer::class)($game, $first->id);
+
+    $page->call('refreshPlayers')->assertSeeText('1 wedstrijd')->assertDontSeeText('0 wedstrijden');
+});

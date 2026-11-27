@@ -38,6 +38,15 @@ new #[Title('Spel')] class extends Component
         unset($this->currentGame, $this->lastGame, $this->cupPlayer);
     }
 
+    /**
+     * Iemand heeft een uitnodiging gemaakt of gereageerd: de afspraak-kaart bijwerken.
+     */
+    #[On('echo-private:agenda,AgendaUpdated')]
+    public function refreshNextEvent(): void
+    {
+        unset($this->nextEvent);
+    }
+
     #[Computed]
     public function currentGame(): ?Game
     {

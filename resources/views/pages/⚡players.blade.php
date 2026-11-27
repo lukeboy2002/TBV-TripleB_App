@@ -3,11 +3,18 @@
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Spelers')] class extends Component
 {
+    #[On('echo-private:games,GameUpdated')]
+    public function refreshPlayers(): void
+    {
+        unset($this->players);
+    }
+
     /**
      * @return Collection<int, User>
      */
@@ -28,7 +35,7 @@ new #[Title('Spelers')] class extends Component
                 <x-avatar :user="$player" size="h-16 w-16" class="mx-auto" />
                 <p class="mt-2 truncate text-lg font-bold">{{ $player->username }}</p>
                 <p class="truncate text-sm text-muted">{{ $player->profile?->city ?? $player->name }}</p>
-                <p class="mt-1 text-xs text-slate-400">{{ $player->game_players_count }} wedstrijden</p>
+                <p class="mt-1 text-xs text-slate-400">{{ $player->game_players_count }} {{ $player->game_players_count === 1 ? 'wedstrijd' : 'wedstrijden' }}</p>
             </div>
         @endforeach
     </div>
