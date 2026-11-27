@@ -12,6 +12,9 @@ Route::middleware(['auth', EnsurePlayer::class])->group(function () {
     Route::livewire('/stand', 'pages::standings')->name('standings');
     Route::livewire('/spelers', 'pages::players')->name('players');
     Route::livewire('/historie', 'pages::history')->name('history');
+    Route::livewire('/agenda', 'pages::agenda.index')->name('agenda.index');
+    Route::livewire('/agenda/nieuw', 'pages::agenda.create')->name('agenda.create');
+    Route::livewire('/agenda/{event}', 'pages::agenda.show')->name('agenda.show');
 
     Route::post('/logout', function () {
         auth()->guard('web')->logout();

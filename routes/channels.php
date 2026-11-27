@@ -10,3 +10,7 @@ Broadcast::channel('App.Models.User.{id}', function (User $user, int $id): bool 
 Broadcast::channel('games', function (User $user): bool {
     return $user->canUseApp();
 });
+
+Broadcast::channel('agenda', function (User $user): bool {
+    return $user->canUseApp();
+});

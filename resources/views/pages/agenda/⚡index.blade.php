@@ -1,0 +1,65 @@
+<?php
+
+use App\Enums\AttendanceStatus;
+use App\Models\Event;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+new #[Title('Agenda')] class extends Component
+{
+    #[On('echo-private:agenda,AgendaUpdated')]
+    public function refreshAgenda(): void
+    {
+        unset($this->events);
+    }
+
+    /**
+     * @return Collection<int, Event>
+     */
+    #[Computed]
+    public function events(): Collection
+    {
+        return Event::query()
+            ->upcoming()
+            ->withCount(['attendances as attending_count' => fn ($query) => $query->where('status', AttendanceStatus::Attending)])
+            ->with(['attendances' => fn ($query) => $query->where('user_id', auth()->id())])
+            ->get();
+    }
+};
+?>
+
+<main class="px-4">
+    <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-black tracking-tight">Agenda</h1>
+        <a href="{{ route('agenda.create') }}" wire:navigate class="rounded-2xl bg-blue px-4 py-2.5 text-sm font-bold shadow-lg shadow-blue/20 hover:bg-sky-400">+ Uitnodiging</a>
+    </div>
+
+    <div class="space-y-3">
+        @forelse ($this->events as $event)
+            @php($myStatus = $event->attendances->first()?->status)
+            <a href="{{ route('agenda.show', $event) }}" wire:navigate wire:key="event-{{ $event->id }}"
+               class="flex gap-4 rounded-3xl border border-slate-700 bg-panel/90 p-4 hover:border-slate-500">
+                <div class="flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-panel2 py-2">
+                    <span class="text-xs font-semibold text-muted uppercase">{{ $event->date->translatedFormat('M') }}</span>
+                    <span class="text-2xl font-black tabular-nums">{{ $event->date->format('j') }}</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-lg font-bold">{{ $event->title }}</p>
+                    <p class="text-sm text-muted">{{ ucfirst($event->date->translatedFormat('l · H:i')) }} · {{ $event->attending_count }} {{ $event->attending_count === 1 ? 'komt' : 'komen' }}</p>
+                    <p @class([
+                        'mt-1 text-sm font-semibold',
+                        'text-emerald-400' => $myStatus === AttendanceStatus::Attending,
+                        'text-amber-300' => $myStatus === AttendanceStatus::Maybe,
+                        'text-red-400' => $myStatus === AttendanceStatus::NotAttending,
+                        'text-blue' => $myStatus === null,
+                    ])>{{ $myStatus?->label() ?? 'Geef aan of je komt ›' }}</p>
+                </div>
+            </a>
+        @empty
+            <p class="rounded-3xl border border-slate-700 bg-panel p-6 text-center text-muted">Er staat nog niets in de agenda.</p>
+        @endforelse
+    </div>
+</main>

@@ -185,7 +185,7 @@ new #[Title('Spel')] class extends Component
 
 <div>
     @if ($this->nextEvent)
-        <section class="pool-felt mx-4 overflow-hidden rounded-3xl border border-slate-700/80 p-5 shadow-xl">
+        <a href="{{ route('agenda.show', $this->nextEvent) }}" wire:navigate class="pool-felt mx-4 block overflow-hidden rounded-3xl border border-slate-700/80 p-5 shadow-xl hover:border-slate-500">
             <div class="flex min-h-28 items-end justify-between">
                 <div>
                     <p class="text-xs font-semibold tracking-[.18em] text-cyan-100/80 uppercase">
@@ -210,7 +210,7 @@ new #[Title('Spel')] class extends Component
                     {{ ucfirst($this->nextEvent->date->translatedFormat('l j F · H:i')) }}
                 </span>
             </div>
-        </section>
+        </a>
     @endif
 
     <main class="px-4 pt-6">
