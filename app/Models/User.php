@@ -96,6 +96,22 @@ class User extends Authenticatable
             && $this->roles()->whereIn('name', self::APP_ROLES)->exists();
     }
 
+    /**
+     * Aantal komende agenda-items waarop deze speler nog niet heeft gereageerd.
+     * De admin is geen speler en wordt niet uitgenodigd, dus die heeft er nooit.
+     */
+    public function unansweredEventsCount(): int
+    {
+        if (! static::query()->players()->whereKey($this->id)->exists()) {
+            return 0;
+        }
+
+        return Event::query()
+            ->upcoming()
+            ->whereDoesntHave('attendances', fn (Builder $query) => $query->where('user_id', $this->id))
+            ->count();
+    }
+
     public function avatarUrl(): ?string
     {
         $path = $this->loadMissing('profile')->profile->image_path ?? $this->profile_photo_path;

@@ -43,7 +43,12 @@
                     @php($isActive = request()->routeIs($tab['active'] ?? $tab['route']))
                     <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
                        @class(['flex flex-col items-center gap-1 text-xs', 'text-blue' => $isActive, 'text-muted hover:text-slate-200' => ! $isActive])>
-                        <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor" @else fill="none" stroke="currentColor" stroke-width="2" @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
+                        <span class="relative">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor" @else fill="none" stroke="currentColor" stroke-width="2" @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
+                            @if ($tab['route'] === 'agenda.index')
+                                <livewire:agenda-badge />
+                            @endif
+                        </span>
                         <span>{{ $tab['label'] }}</span>
                     </a>
                 @endforeach

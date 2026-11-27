@@ -68,6 +68,7 @@ new #[Title('Agenda')] class extends Component
         $setAttendance($this->event, auth()->user(), AttendanceStatus::from($status));
 
         $this->refreshEvent();
+        $this->dispatch('attendance-updated');
     }
 };
 ?>

@@ -172,3 +172,35 @@ test('the agenda shows how many come, maybe come, do not come and have not answe
         ->assertSeeText('✕ 1 niet')
         ->assertSeeText('… 2 open');
 });
+
+test('the agenda tab shows how many upcoming invitations I still have to answer', function () {
+    $player = User::factory()->player()->create();
+    $answered = Event::factory()->create();
+    Event::factory()->count(2)->create();
+    Event::factory()->create(['date' => now()->subWeek()]);
+    app(SetAttendance::class)($answered, $player, AttendanceStatus::NotAttending);
+
+    expect($player->unansweredEventsCount())->toBe(2);
+
+    Livewire::actingAs($player)->test('agenda-badge')->assertSeeText('2');
+});
+
+test('the badge goes down after answering', function () {
+    $player = User::factory()->player()->create();
+    $event = Event::factory()->create();
+
+    $badge = Livewire::actingAs($player)->test('agenda-badge')->assertSeeText('1');
+
+    Livewire::actingAs($player)->test('pages::agenda.show', ['event' => $event])
+        ->call('respond', 'maybe')
+        ->assertDispatched('attendance-updated');
+
+    $badge->call('refreshCount')->assertDontSeeText('1');
+});
+
+test('the admin never gets a badge', function () {
+    $admin = User::factory()->player('admin')->create();
+    Event::factory()->create();
+
+    expect($admin->unansweredEventsCount())->toBe(0);
+});
