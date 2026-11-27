@@ -244,7 +244,11 @@ new #[Title('Spel')] class extends Component
                             ])>
                         <x-avatar :user="$gamePlayer->user" size="h-14 w-14" class="mx-auto" />
                         <p class="mt-2 truncate text-lg font-bold">{{ $gamePlayer->user->username }}</p>
-                        <p class="text-sm text-slate-300">Tik als je af bent</p>
+                        @if ($loop->first && $game->gamePlayers->whereNotNull('position')->isEmpty())
+                            <p class="text-sm font-semibold text-blue-100">▶ Begint · tik als je af bent</p>
+                        @else
+                            <p class="text-sm text-slate-300">Tik als je af bent</p>
+                        @endif
                     </button>
                 @endforeach
             </div>

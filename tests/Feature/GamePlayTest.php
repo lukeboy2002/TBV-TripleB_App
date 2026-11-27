@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Games\EliminatePlayer;
+use App\Actions\Games\SortRemainingPlayers;
 use App\Actions\Games\StartGame;
 use App\Actions\Games\UndoLastElimination;
 use App\Enums\GameStatus;
@@ -139,4 +140,32 @@ test('the game page refreshes when another screen updates the game', function ()
     app(StartGame::class)($users->pluck('id')->all());
 
     $page->call('refreshGame')->assertSee('Tik als je af bent');
+});
+
+test('the next game starts with the winner, then the others in reverse elimination order, then new players', function () {
+    $users = collect(['dirk', 'bert', 'cees', 'anton'])
+        ->map(fn (string $username) => User::factory()->player()->create(['username' => $username]));
+    $newcomer = User::factory()->player()->create(['username' => 'aart']);
+
+    $firstGame = app(StartGame::class)($users->pluck('id')->all());
+    eliminateInOrder($firstGame, [$users[0], $users[1], $users[2]]);
+
+    $nextGame = app(StartGame::class)([...$users->pluck('id')->all(), $newcomer->id]);
+    $order = app(SortRemainingPlayers::class)($nextGame->load('gamePlayers.user'))
+        ->map(fn ($gamePlayer) => $gamePlayer->user->username)
+        ->all();
+
+    expect($order)->toBe(['anton', 'cees', 'bert', 'dirk', 'aart']);
+});
+
+test('the first game of the day is in alphabetical order', function () {
+    $users = collect(['dirk', 'bert', 'anton'])
+        ->map(fn (string $username) => User::factory()->player()->create(['username' => $username]));
+
+    $game = app(StartGame::class)($users->pluck('id')->all());
+    $order = app(SortRemainingPlayers::class)($game->load('gamePlayers.user'))
+        ->map(fn ($gamePlayer) => $gamePlayer->user->username)
+        ->all();
+
+    expect($order)->toBe(['anton', 'bert', 'dirk']);
 });
