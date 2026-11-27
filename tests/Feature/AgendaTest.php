@@ -157,3 +157,18 @@ test('the invitation mail is in Dutch', function () {
 
     expect($html)->toContain('Werkt de knop')->not->toContain('having trouble');
 });
+
+test('the agenda shows how many come, maybe come, do not come and have not answered', function () {
+    $players = User::factory()->player()->count(6)->create();
+    $event = Event::factory()->create(['user_id' => $players[0]->id]);
+    app(SetAttendance::class)($event, $players[0], AttendanceStatus::Attending);
+    app(SetAttendance::class)($event, $players[1], AttendanceStatus::Attending);
+    app(SetAttendance::class)($event, $players[2], AttendanceStatus::Maybe);
+    app(SetAttendance::class)($event, $players[3], AttendanceStatus::NotAttending);
+
+    Livewire::actingAs($players[0])->test('pages::agenda.index')
+        ->assertSeeText('✓ 2 komen')
+        ->assertSeeText('? 1 misschien')
+        ->assertSeeText('✕ 1 niet')
+        ->assertSeeText('… 2 open');
+});
