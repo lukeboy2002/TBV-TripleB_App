@@ -289,6 +289,12 @@ new #[Title('Spel')] class extends Component
                 <x-cup-photo :game-player="$this->cupPlayer" class="mb-6" />
             @endif
 
+            @if (file_exists(public_path('images/team.jpg')))
+                <figure class="mb-6 overflow-hidden rounded-3xl border border-slate-700 shadow-xl">
+                    <img src="{{ asset('images/team.jpg') }}" alt="Teamfoto TBV-TripleB" class="w-full object-cover">
+                </figure>
+            @endif
+
             @if ($lastGame = $this->lastGame)
                 <section class="mb-6 rounded-3xl border border-slate-700 bg-panel/90 p-4">
                     <div class="mb-2 flex items-center justify-between">
