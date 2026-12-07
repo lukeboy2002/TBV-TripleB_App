@@ -30,6 +30,11 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Profile|null $profile
+ * @property-read int|null $total_games_played
+ * @property-read int|null $total_games_won
+ * @property-read int|null $total_cups_won
+ * @property-read int|string|null $total_points
+ * @property-read float|string|null $average_points
  */
 #[Fillable(['username', 'name', 'email', 'password', 'is_banned'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
@@ -85,6 +90,35 @@ class User extends Authenticatable
     {
         $query->where('is_banned', false)
             ->whereHas('roles', fn (Builder $query) => $query->where('name', self::PLAYER_ROLE));
+    }
+
+    /**
+     * Voegt de totalen toe die op de Stand en de spelerspagina staan, alleen over afgeronde wedstrijden:
+     * total_games_played, total_games_won, total_cups_won, total_points en average_points.
+     * Met een jaar telt alleen dat jaar mee.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithGameStats(Builder $query, ?int $year = null): void
+    {
+        $completed = fn (Builder $query): Builder => self::onlyCompletedGames($query, $year);
+
+        $query->withCount([
+            'gamePlayers as total_games_played' => $completed,
+            'gamePlayers as total_games_won' => fn (Builder $query) => $completed($query)->where('is_winner', true),
+            'gamePlayers as total_cups_won' => fn (Builder $query) => $completed($query)->where('position', 1),
+        ])
+            ->withSum(['gamePlayers as total_points' => $completed], 'points')
+            ->withAvg(['gamePlayers as average_points' => $completed], 'points');
+    }
+
+    /**
+     * @param  Builder<GamePlayer>  $query
+     * @return Builder<GamePlayer>
+     */
+    private static function onlyCompletedGames(Builder $query, ?int $year): Builder
+    {
+        return $query->inCompletedGame($year);
     }
 
     /**

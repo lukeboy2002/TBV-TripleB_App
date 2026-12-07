@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SanitizesHtml;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,8 @@ class Event extends Model
     /** @use HasFactory<EventFactory> */
     use HasFactory;
 
+    use SanitizesHtml;
+
     /**
      * Zelfde route-sleutel als de website: /agenda/{slug}.
      */
@@ -57,14 +60,11 @@ class Event extends Model
     }
 
     /**
-     * De tekst komt van de website-editor (HTML). Alleen eenvoudige opmaak blijft over,
-     * zonder attributen, zodat er geen scripts of links met javascript in kunnen.
+     * De tekst van de uitnodiging, veilig om als HTML te tonen.
      */
     public function safeBody(): string
     {
-        $html = strip_tags($this->body, '<p><br><strong><b><em><i><u><ul><ol><li><h2><h3><h4><blockquote>');
-
-        return (string) preg_replace('/<(\w+)\s[^>]*>/', '<$1>', $html);
+        return $this->sanitizeHtml($this->body);
     }
 
     /**

@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $date
  * @property GameStatus $status
  * @property Carbon|null $completed_at
+ * @property-read int $game_players_count
  */
 #[Fillable(['date', 'status', 'completed_at'])]
 class Game extends Model

@@ -50,13 +50,7 @@ new #[Title('Stand')] class extends Component
         return User::query()
             ->players()
             ->with('profile')
-            ->withCount([
-                'gamePlayers as total_games_played',
-                'gamePlayers as total_games_won' => fn ($query) => $query->where('is_winner', true),
-                'gamePlayers as total_cups_won' => fn ($query) => $query->where('position', 1),
-            ])
-            ->withSum('gamePlayers as total_points', 'points')
-            ->withAvg('gamePlayers as average_points', 'points')
+            ->withGameStats()
             ->orderByDesc($sortBy)
             ->orderBy('username')
             ->get();
@@ -80,7 +74,7 @@ new #[Title('Stand')] class extends Component
 
     <section class="rounded-3xl border border-slate-700 bg-panel/90 p-2">
         @foreach ($this->players as $player)
-            <div wire:key="standing-{{ $player->id }}" class="flex items-center gap-3 border-b border-slate-700/70 px-2 py-3 last:border-0">
+            <a href="{{ route('players.show', $player) }}" wire:navigate wire:key="standing-{{ $player->id }}" class="flex items-center gap-3 border-b border-slate-700/70 px-2 py-3 last:border-0 hover:bg-panel2/50">
                 <span @class(['w-6 text-center font-black tabular-nums', 'text-blue' => $loop->iteration <= 3, 'text-muted' => $loop->iteration > 3])>{{ $loop->iteration }}</span>
                 <x-avatar :user="$player" size="h-10 w-10" />
                 <div class="min-w-0 flex-1">
@@ -93,7 +87,7 @@ new #[Title('Stand')] class extends Component
                     <p class="text-xl font-black tabular-nums">{{ (int) $player->total_points }}</p>
                     <p class="text-xs text-muted">gem. {{ number_format((float) $player->average_points, 2, ',', '.') }}</p>
                 </div>
-            </div>
+            </a>
         @endforeach
     </section>
 </main>
