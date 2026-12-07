@@ -38,13 +38,12 @@
 
     <nav
         class="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink/95 px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div class="grid grid-cols-6">
+        <div class="grid grid-cols-5 items-end">
             @php
                 $tabs = [
                     ['route' => 'home', 'label' => 'Home', 'icon' => '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3Z"/>', 'fill' => true],
-                    ['route' => 'game', 'label' => 'Spel', 'icon' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="#071321" stroke-width="2"/>', 'fill' => true],
-                    ['route' => 'standings', 'label' => 'Stand', 'icon' => '<rect x="3" y="12" width="5" height="9" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><rect x="17" y="8" width="5" height="13" rx="1"/>', 'fill' => true],
                     ['route' => 'agenda.index', 'active' => 'agenda.*', 'label' => 'Agenda', 'icon' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>', 'fill' => false],
+                    ['route' => 'game', 'label' => 'Spel', 'primary' => true],
                     ['route' => 'players', 'label' => 'Spelers', 'icon' => '<circle cx="9" cy="7" r="4"/><circle cx="17" cy="8" r="3"/><path d="M1 21v-2c0-4 4-6 8-6s8 2 8 6v2Zm15-7c4 0 7 2 7 5v2h-4v-2c0-2-1-4-3-5Z"/>', 'fill' => true],
                     ['route' => 'history', 'label' => 'Historie', 'icon' => '<path d="M8 21h8M12 17v4M7 4h10l2 8a7 7 0 0 1-14 0l2-8Z"/><path d="M5 7H2v3a4 4 0 0 0 4 4M19 7h3v3a4 4 0 0 1-4 4"/>', 'fill' => false],
                 ];
@@ -52,18 +51,33 @@
 
             @foreach ($tabs as $tab)
                 @php($isActive = request()->routeIs($tab['active'] ?? $tab['route']))
-                <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
-                    @class(['flex flex-col items-center gap-1 text-xs', 'text-blue' => $isActive, 'text-muted hover:text-slate-200' => ! $isActive])>
-                        <span class="relative">
-                            <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor"
-                                 @else fill="none" stroke="currentColor" stroke-width="2"
-                                 @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
-                            @if ($tab['route'] === 'agenda.index')
-                                <livewire:agenda-badge/>
-                            @endif
+                @if ($tab['primary'] ?? false)
+                    {{-- Spel: grote knop in het midden --}}
+                    <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
+                       class="flex flex-col items-center gap-1 text-xs font-semibold {{ $isActive ? 'text-blue' : 'text-slate-200' }}">
+                        <span @class([
+                            '-mt-9 flex h-16 w-16 items-center justify-center rounded-full border-4 border-ink shadow-xl transition active:scale-95',
+                            'bg-blue shadow-blue/40' => $isActive,
+                            'bg-gradient-to-br from-white via-slate-300 to-slate-700 shadow-black/40' => ! $isActive,
+                        ])>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg font-black text-slate-900">8</span>
                         </span>
-                    <span>{{ $tab['label'] }}</span>
-                </a>
+                        <span>{{ $tab['label'] }}</span>
+                    </a>
+                @else
+                    <a href="{{ route($tab['route']) }}" wire:navigate wire:key="tab-{{ $tab['route'] }}"
+                        @class(['flex flex-col items-center gap-1 text-xs', 'text-blue' => $isActive, 'text-muted hover:text-slate-200' => ! $isActive])>
+                            <span class="relative">
+                                <svg class="h-6 w-6" viewBox="0 0 24 24" @if ($tab['fill']) fill="currentColor"
+                                     @else fill="none" stroke="currentColor" stroke-width="2"
+                                     @endif aria-hidden="true">{!! $tab['icon'] !!}</svg>
+                                @if ($tab['route'] === 'agenda.index')
+                                    <livewire:agenda-badge/>
+                                @endif
+                            </span>
+                        <span>{{ $tab['label'] }}</span>
+                    </a>
+                @endif
             @endforeach
         </div>
     </nav>

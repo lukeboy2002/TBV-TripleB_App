@@ -59,7 +59,8 @@ new #[Title('Stand')] class extends Component
 ?>
 
 <main class="px-4">
-    <h1 class="mb-4 text-2xl font-black tracking-tight">Stand</h1>
+    <a href="{{ route('home') }}" wire:navigate class="text-sm font-semibold text-blue">‹ Home</a>
+    <h1 class="mt-2 mb-4 text-2xl font-black tracking-tight">Stand</h1>
 
     <div class="mb-4 flex gap-2 overflow-x-auto pb-1">
         @foreach (self::SORTABLE_COLUMNS as $column => $label)
