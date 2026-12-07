@@ -4,6 +4,7 @@ use App\Actions\Games\EliminatePlayer;
 use App\Actions\Games\StartGame;
 use App\Models\Event;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 test('players can open every page', function (string $routeName) {
@@ -67,4 +68,15 @@ test('the players page updates the number of games after a game', function () {
     app(EliminatePlayer::class)($game, $first->id);
 
     $page->call('refreshPlayers')->assertSeeText('1 wedstrijd')->assertDontSeeText('0 wedstrijden');
+});
+
+test('the team photo from the site is shown above the last result', function () {
+    Storage::fake('tripleb');
+    $player = User::factory()->player()->create();
+
+    $this->actingAs($player)->get('/')->assertDontSee('Teamfoto');
+
+    Storage::disk('tripleb')->put('assets/members.jpg', 'foto');
+
+    $this->actingAs($player)->get('/')->assertSee('Teamfoto')->assertSee('/storage/assets/members.jpg');
 });
