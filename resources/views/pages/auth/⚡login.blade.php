@@ -57,7 +57,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 
         session()->regenerate();
 
-        $this->redirectIntended(route('game', absolute: false), navigate: true);
+        $this->redirectIntended(route('home', absolute: false), navigate: true);
     }
 };
 ?>

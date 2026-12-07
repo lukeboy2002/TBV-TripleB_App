@@ -11,7 +11,7 @@ test('a player can log in with the website password', function () {
         ->set('password', 'password')
         ->call('login')
         ->assertHasNoErrors()
-        ->assertRedirect(route('game'));
+        ->assertRedirect(route('home'));
 
     $this->assertAuthenticatedAs($user);
 });

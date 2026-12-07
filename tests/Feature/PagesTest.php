@@ -11,7 +11,7 @@ test('players can open every page', function (string $routeName) {
     $player = User::factory()->player()->create();
 
     $this->actingAs($player)->get(route($routeName))->assertOk();
-})->with(['game', 'standings', 'players', 'history']);
+})->with(['home', 'game', 'standings', 'players', 'history']);
 
 test('the standings rank players by points', function () {
     [$winner, $loser] = User::factory()->player()->count(2)->create()->all();
@@ -22,11 +22,11 @@ test('the standings rank players by points', function () {
         ->assertSeeInOrder([$winner->username, $loser->username]);
 });
 
-test('the game page shows the next event from the agenda', function () {
+test('the home page shows the next event from the agenda', function () {
     $player = User::factory()->player()->create();
     Event::factory()->create(['title' => 'Biljartavond De Klok', 'user_id' => $player->id]);
 
-    Livewire::actingAs($player)->test('pages::game')->assertSee('Biljartavond De Klok');
+    Livewire::actingAs($player)->test('pages::home')->assertSee('Biljartavond De Klok');
 });
 
 test('history lists completed games', function () {
@@ -49,10 +49,10 @@ test('the admin is not listed as a player', function () {
     }
 });
 
-test('the event card on the game page updates when the agenda changes', function () {
+test('the event card on the home page updates when the agenda changes', function () {
     $player = User::factory()->player()->create();
 
-    $page = Livewire::actingAs($player)->test('pages::game')->assertDontSee('Kerstbiljart');
+    $page = Livewire::actingAs($player)->test('pages::home')->assertDontSee('Kerstbiljart');
 
     Event::factory()->create(['title' => 'Kerstbiljart']);
 
@@ -70,7 +70,7 @@ test('the players page updates the number of games after a game', function () {
     $page->call('refreshPlayers')->assertSeeText('1 wedstrijd')->assertDontSeeText('0 wedstrijden');
 });
 
-test('the team photo from the site is shown above the last result', function () {
+test('the team photo from the site is shown on the home page', function () {
     Storage::fake('tripleb');
     $player = User::factory()->player()->create();
 

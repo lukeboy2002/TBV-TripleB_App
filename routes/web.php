@@ -8,7 +8,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', EnsurePlayer::class])->group(function () {
-    Route::livewire('/', 'pages::game')->name('game');
+    Route::livewire('/', 'pages::home')->name('home');
+    Route::livewire('/spel', 'pages::game')->name('game');
     Route::livewire('/stand', 'pages::standings')->name('standings');
     Route::livewire('/spelers', 'pages::players')->name('players');
     Route::livewire('/spelers/{player:username}', 'pages::player')->name('players.show');
