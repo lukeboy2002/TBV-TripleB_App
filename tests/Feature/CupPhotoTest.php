@@ -123,3 +123,18 @@ test('history shows the cup photo', function () {
 
     Livewire::actingAs($users[0])->test('pages::history')->assertSee('Bekerfoto van '.$users[0]->username);
 });
+
+test('after a finished game the cup photo can still be taken until there is one', function () {
+    [$anton, $bert] = User::factory()->player()->count(2)->create()->all();
+    $game = app(StartGame::class)([$anton->id, $bert->id]);
+    app(EliminatePlayer::class)($game, $anton->id);
+
+    Livewire::actingAs($bert)->test('pages::game')
+        ->assertSee('Maak foto')
+        ->set('cupPhoto', UploadedFile::fake()->image('beker.jpg'))
+        ->assertHasNoErrors()
+        ->assertDontSee('Maak foto')
+        ->assertDontSee('Laatste uitslag');
+
+    expect($game->gamePlayers()->where('user_id', $anton->id)->sole()->cup_photo_path)->not->toBeNull();
+});

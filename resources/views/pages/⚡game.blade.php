@@ -33,7 +33,7 @@ new #[Title('Spel')] class extends Component
     #[On('echo-private:games,GameUpdated')]
     public function refreshGame(): void
     {
-        unset($this->currentGame, $this->lastGame, $this->cupPlayer);
+        unset($this->currentGame, $this->lastGame, $this->cupPlayer, $this->cupPlayerWithoutPhoto);
     }
 
     #[Computed]
@@ -43,19 +43,35 @@ new #[Title('Spel')] class extends Component
     }
 
     /**
-     * Wie de beker wint: de eerste afvaller van de eerste wedstrijd van de dag.
-     * Kijkt naar de lopende wedstrijd, of anders naar de laatst afgeronde.
+     * Wie de beker wint: de eerste afvaller van de eerste wedstrijd van de dag, in de lopende wedstrijd.
      */
     #[Computed]
     public function cupPlayer(): ?GamePlayer
     {
-        $game = $this->currentGame ?? $this->lastGame;
+        return $this->currentGame ? $this->cupPlayerOf($this->currentGame) : null;
+    }
 
-        if (! $game || ! app(IsFirstGameOfDay::class)($game)) {
+    /**
+     * Bekerwinnaar van vandaag die nog geen foto heeft (bijv. bij een wedstrijd met twee spelers,
+     * die meteen klaar is als de eerste afvalt). Dan kan de foto alsnog gemaakt worden.
+     */
+    #[Computed]
+    public function cupPlayerWithoutPhoto(): ?GamePlayer
+    {
+        $game = $this->lastGame;
+
+        if ($this->currentGame || ! $game?->date->isToday()) {
             return null;
         }
 
-        return $game->gamePlayers->firstWhere('position', 1);
+        $cupPlayer = $this->cupPlayerOf($game);
+
+        return $cupPlayer?->cup_photo_path ? null : $cupPlayer;
+    }
+
+    private function cupPlayerOf(Game $game): ?GamePlayer
+    {
+        return app(IsFirstGameOfDay::class)($game) ? $game->gamePlayers->firstWhere('position', 1) : null;
     }
 
     #[Computed]
@@ -148,7 +164,7 @@ new #[Title('Spel')] class extends Component
             'cupPhoto.max' => 'De foto is te groot (max. 12 MB).',
         ]);
 
-        $cupPlayer = $this->cupPlayer;
+        $cupPlayer = $this->cupPlayer ?? $this->cupPlayerWithoutPhoto;
 
         if (! $cupPlayer) {
             $this->addError('cupPhoto', 'Er is (nog) geen bekerwinnaar.');
@@ -238,26 +254,8 @@ new #[Title('Spel')] class extends Component
             @endif
         @else
             {{-- Nieuwe wedstrijd --}}
-            @if ($this->cupPlayer && $this->lastGame?->date->isToday())
-                <x-cup-photo :game-player="$this->cupPlayer" class="mb-6" />
-            @endif
-
-            @if ($lastGame = $this->lastGame)
-                <section class="mb-6 rounded-3xl border border-slate-700 bg-panel/90 p-4">
-                    <div class="mb-2 flex items-center justify-between">
-                        <h3 class="font-bold">Laatste uitslag</h3>
-                        <a href="{{ route('history') }}" wire:navigate class="text-sm font-semibold text-blue">Bekijk alles ›</a>
-                    </div>
-                    <div class="text-sm">
-                        @foreach ($lastGame->gamePlayers->sortByDesc('position')->take(3) as $gamePlayer)
-                            <div wire:key="last-{{ $gamePlayer->id }}" class="flex items-center gap-3 border-b border-slate-700/70 py-3 last:border-0">
-                                <i @class(['h-7 w-1 rounded-full', 'bg-blue' => $gamePlayer->is_winner, 'bg-slate-500' => ! $gamePlayer->is_winner])></i>
-                                <span class="flex-1">{{ $gamePlayer->user->username }} @if ($gamePlayer->is_winner) 👑 @endif</span>
-                                <b class="tabular-nums">{{ $gamePlayer->points }} pt</b>
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
+            @if ($this->cupPlayerWithoutPhoto)
+                <x-cup-photo :game-player="$this->cupPlayerWithoutPhoto" class="mb-6" />
             @endif
 
             <section class="rounded-3xl border border-slate-700 bg-panel/90 p-4">

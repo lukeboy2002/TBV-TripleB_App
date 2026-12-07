@@ -137,7 +137,7 @@ test('players can start a game and eliminate players from the game page', functi
     $page->call('eliminate', $jan->id)
         ->assertSee('Afgevallen')
         ->call('eliminate', $peter->id)
-        ->assertSee('Laatste uitslag');
+        ->assertSee('Nieuwe wedstrijd');
 
     expect($game->refresh()->status)->toBe(GameStatus::Completed);
 });
