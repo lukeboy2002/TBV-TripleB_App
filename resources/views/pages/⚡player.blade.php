@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Players\ChangeProfilePhoto;
 use App\Actions\Players\PlayerStatistics;
+use App\Actions\Players\RemoveProfilePhoto;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -9,11 +11,17 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Speler')] class extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public int $playerId;
+
+    public ?TemporaryUploadedFile $newPhoto = null;
 
     /** Leeg = alle jaren. */
     #[Url(as: 'jaar')]
@@ -56,6 +64,43 @@ new #[Title('Speler')] class extends Component
         return app(PlayerStatistics::class)->yearsPlayed($this->player);
     }
 
+    #[Computed]
+    public function isOwnPage(): bool
+    {
+        return auth()->id() === $this->playerId;
+    }
+
+    /**
+     * Zodra een foto gekozen is, wordt hij meteen je nieuwe profielfoto.
+     */
+    public function updatedNewPhoto(ChangeProfilePhoto $changeProfilePhoto): void
+    {
+        abort_unless($this->isOwnPage, 403);
+
+        $this->validate([
+            'newPhoto' => ['required', 'image', 'max:12288'],
+        ], [
+            'newPhoto.image' => 'Dit is geen foto.',
+            'newPhoto.max' => 'De foto is te groot (max. 12 MB).',
+        ]);
+
+        $changeProfilePhoto($this->player, $this->newPhoto);
+
+        $this->redirectRoute('players.show', $this->player, navigate: true);
+    }
+
+    /**
+     * Terug naar de standaardfoto van de site.
+     */
+    public function removePhoto(RemoveProfilePhoto $removeProfilePhoto): void
+    {
+        abort_unless($this->isOwnPage, 403);
+
+        $removeProfilePhoto($this->player);
+
+        $this->redirectRoute('players.show', $this->player, navigate: true);
+    }
+
     public function selectYear(?int $year): void
     {
         $this->year = $year;
@@ -82,6 +127,22 @@ new #[Title('Speler')] class extends Component
                 @endif
             </div>
         </div>
+
+        @if ($this->isOwnPage)
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                <label class="cursor-pointer rounded-full bg-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/25">
+                    <span wire:loading.remove wire:target="newPhoto">📷 Foto wijzigen</span>
+                    <span wire:loading wire:target="newPhoto">Foto opslaan…</span>
+                    <input type="file" accept="image/*" wire:model="newPhoto" class="sr-only">
+                </label>
+                @if ($player->profile_photo_path)
+                    <button type="button" wire:click="removePhoto" wire:confirm="Je eigen foto verwijderen en de standaardfoto terugzetten?" class="rounded-full px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">Standaardfoto terugzetten</button>
+                @endif
+            </div>
+            @error('newPhoto')
+                <p class="mt-2 text-sm text-red-300">{{ $message }}</p>
+            @enderror
+        @endif
     </section>
 
     {{-- Jaar --}}

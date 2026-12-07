@@ -56,6 +56,12 @@ class User extends Authenticatable
     public const PLAYER_ROLE = 'member';
 
     /**
+     * Map (op de storage van de site) met zelf gekozen profielfoto's. Alleen hieruit wordt ooit iets verwijderd;
+     * de standaardfoto's in members/ blijven altijd staan.
+     */
+    public const CUSTOM_PHOTO_DIRECTORY = 'profile-photos';
+
+    /**
      * @return HasOne<Profile, $this>
      */
     public function profile(): HasOne
@@ -122,6 +128,15 @@ class User extends Authenticatable
     }
 
     /**
+     * Speelt mee (rol member, niet geblokkeerd); de admin dus niet.
+     */
+    public function isPlayer(): bool
+    {
+        return ! $this->is_banned
+            && $this->roles()->where('name', self::PLAYER_ROLE)->exists();
+    }
+
+    /**
      * Mag inloggen: rol admin of member en niet geblokkeerd.
      */
     public function canUseApp(): bool
@@ -146,9 +161,12 @@ class User extends Authenticatable
             ->count();
     }
 
+    /**
+     * Eigen gekozen foto, anders de standaardfoto van de site (members/…).
+     */
     public function avatarUrl(): ?string
     {
-        $path = $this->loadMissing('profile')->profile->image_path ?? $this->profile_photo_path;
+        $path = $this->profile_photo_path ?? $this->loadMissing('profile')->profile?->image_path;
 
         return $path ? config('tripleb.site_url').'/storage/'.ltrim($path, '/') : null;
     }
