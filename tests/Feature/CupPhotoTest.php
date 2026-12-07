@@ -38,7 +38,8 @@ test('the cup photo can be taken right after the first player is out', function 
         ->assertSee('Maak foto')
         ->set('cupPhoto', UploadedFile::fake()->image('beker.jpg', 3000, 2000))
         ->assertHasNoErrors()
-        ->assertSee('Opnieuw');
+        ->assertSee('Bekerfoto van')
+        ->assertDontSee('Maak foto');
 
     $cupPlayer = $game->gamePlayers()->where('position', 1)->sole();
     expect($cupPlayer->cup_photo_path)->toStartWith('cup-photos/');
@@ -68,16 +69,21 @@ test('only the first game of the day has a cup', function () {
         ->assertHasErrors('cupPhoto');
 });
 
-test('a new photo replaces the old one', function () {
-    [$game] = gameWithCupWinner();
+test('once taken the cup photo cannot be changed', function () {
+    [$game, $users] = gameWithCupWinner();
     $cupPlayer = $game->gamePlayers()->where('position', 1)->sole();
 
     app(SaveCupPhoto::class)($cupPlayer, UploadedFile::fake()->image('eerste.jpg'));
     $firstPath = $cupPlayer->refresh()->cup_photo_path;
-    app(SaveCupPhoto::class)($cupPlayer, UploadedFile::fake()->image('tweede.jpg'));
 
-    Storage::disk('tripleb')->assertMissing($firstPath);
-    Storage::disk('tripleb')->assertExists($cupPlayer->refresh()->cup_photo_path);
+    expect(fn () => app(SaveCupPhoto::class)($cupPlayer, UploadedFile::fake()->image('tweede.jpg')))
+        ->toThrow(ValidationException::class);
+    expect($cupPlayer->refresh()->cup_photo_path)->toBe($firstPath);
+    Storage::disk('tripleb')->assertExists($firstPath);
+
+    Livewire::actingAs($users[1])->test('pages::game')
+        ->assertDontSee('Maak foto')
+        ->assertDontSee('Opnieuw');
 });
 
 test('undoing the first elimination removes the cup photo', function () {

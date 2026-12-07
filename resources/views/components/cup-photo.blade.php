@@ -13,13 +13,9 @@
             <p class="truncate text-lg font-black">{{ $gamePlayer->user->username }}</p>
         </div>
 
-        @if ($canUpload)
-            <label @class([
-                'shrink-0 cursor-pointer rounded-2xl px-4 py-3 text-sm font-bold',
-                'bg-amber-400 text-slate-900 shadow-lg shadow-amber-400/20 hover:bg-amber-300' => ! $photoUrl,
-                'border border-slate-600 bg-panel2 text-slate-200 hover:bg-slate-700' => $photoUrl,
-            ])>
-                <span wire:loading.remove wire:target="cupPhoto">{{ $photoUrl ? 'Opnieuw' : '📸 Maak foto' }}</span>
+        @if ($canUpload && ! $photoUrl)
+            <label class="shrink-0 cursor-pointer rounded-2xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-400/20 hover:bg-amber-300">
+                <span wire:loading.remove wire:target="cupPhoto">📸 Maak foto</span>
                 <span wire:loading wire:target="cupPhoto">Uploaden…</span>
                 <input type="file" wire:model="cupPhoto" accept="image/*" capture="environment" class="sr-only">
             </label>
