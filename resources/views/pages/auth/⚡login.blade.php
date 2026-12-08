@@ -107,4 +107,35 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 
         <p class="text-center text-xs text-muted">Je logt in met je account van de TripleB-website.</p>
     </form>
+
+    {{-- Inloggen met een passkey (dezelfde als op de website) --}}
+    <div x-data="{
+            busy: false,
+            error: null,
+            async login() {
+                this.error = null;
+                this.busy = true;
+                this.error = await window.loginWithPasskey(this.$refs.form, this.$refs.response, @js(route('passkeys.authentication_options')));
+                this.busy = this.error === null;
+            },
+        }" class="mt-4">
+        <form x-ref="form" method="POST" action="{{ route('passkeys.login') }}">
+            @csrf
+            <input type="hidden" name="remember" x-bind:value="$wire.remember ? 1 : 0">
+            <input type="hidden" name="start_authentication_response" x-ref="response">
+        </form>
+
+        <button type="button" x-on:click="login" x-bind:disabled="busy"
+                class="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-600 bg-panel py-4 font-bold text-slate-100 hover:bg-panel2 disabled:opacity-60">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg>
+            <span x-text="busy ? 'Bezig…' : 'Inloggen met passkey'">Inloggen met passkey</span>
+        </button>
+
+        @php($passkeyMessage = session('authenticatePasskey::message') ?? session('loginMessage'))
+        <p x-show="error" x-text="error" x-cloak class="mt-2 text-center text-sm text-red-400"></p>
+        @if ($passkeyMessage)
+            <p x-show="! error" class="mt-2 text-center text-sm text-red-400">{{ $passkeyMessage }}</p>
+        @endif
+    </div>
 </div>
+

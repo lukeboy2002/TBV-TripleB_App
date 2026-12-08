@@ -7,6 +7,8 @@ Route::middleware('guest')->group(function () {
     Route::livewire('/login', 'pages::auth.login')->name('login');
 });
 
+Route::passkeys();
+
 Route::middleware(['auth', EnsurePlayer::class])->group(function () {
     Route::livewire('/', 'pages::home')->name('home');
     Route::livewire('/spel', 'pages::game')->name('game');

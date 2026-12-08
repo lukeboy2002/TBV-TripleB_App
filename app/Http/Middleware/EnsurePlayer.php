@@ -22,7 +22,7 @@ class EnsurePlayer
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['email' => 'Deze app is alleen voor spelers van TripleB.']);
+            return redirect()->route('login')->with('loginMessage', 'Deze app is alleen voor spelers van TripleB.');
         }
 
         return $next($request);

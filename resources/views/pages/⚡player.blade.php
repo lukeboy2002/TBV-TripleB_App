@@ -231,4 +231,8 @@ new #[Title('Speler')] class extends Component
             {!! $player->profile->safeBody() !!}
         </section>
     @endif
+
+    @if ($this->isOwnPage)
+        <livewire:passkey-manager />
+    @endif
 </main>
