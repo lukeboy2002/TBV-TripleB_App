@@ -14,7 +14,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 {
     /** Gebruikersnaam of e-mailadres. */
     #[Validate('required|string|max:255')]
-    public string $login = '';
+    public string $loginName = '';
 
     #[Validate('required|string')]
     public string $password = '';
@@ -28,23 +28,23 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
     {
         $this->validate();
 
-        $throttleKey = Str::transliterate(Str::lower($this->login).'|'.request()->ip());
+        $throttleKey = Str::transliterate(Str::lower($this->loginName).'|'.request()->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             event(new Lockout(request()));
 
             throw ValidationException::withMessages([
-                'login' => 'Te veel pogingen. Probeer het over '.RateLimiter::availableIn($throttleKey).' seconden opnieuw.',
+                'loginName' => 'Te veel pogingen. Probeer het over '.RateLimiter::availableIn($throttleKey).' seconden opnieuw.',
             ]);
         }
 
-        $field = str_contains($this->login, '@') ? 'email' : 'username';
+        $field = str_contains($this->loginName, '@') ? 'email' : 'username';
 
-        if (! Auth::attempt([$field => trim($this->login), 'password' => $this->password], $this->remember)) {
+        if (! Auth::attempt([$field => trim($this->loginName), 'password' => $this->password], $this->remember)) {
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
-                'login' => 'Deze gegevens kloppen niet.',
+                'loginName' => 'Deze gegevens kloppen niet.',
             ]);
         }
 
@@ -54,7 +54,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
-                'login' => 'Deze app is alleen voor spelers van TripleB.',
+                'loginName' => 'Deze app is alleen voor spelers van TripleB.',
             ]);
         }
 
@@ -74,10 +74,10 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 
     <form wire:submit="login" class="space-y-4 rounded-3xl border border-slate-700 bg-panel p-5">
         <div>
-            <label for="login" class="mb-1 block text-sm font-semibold text-slate-300">Gebruikersnaam of e-mailadres</label>
-            <input wire:model="login" id="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus
+            <label for="loginName" class="mb-1 block text-sm font-semibold text-slate-300">Gebruikersnaam of e-mailadres</label>
+            <input wire:model="loginName" id="loginName" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus
                    class="w-full rounded-2xl border border-slate-700 bg-panel2 px-4 py-3 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none">
-            @error('login') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+            @error('loginName') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
         </div>
 
         <div>
