@@ -12,8 +12,9 @@ use Livewire\Component;
 
 new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 {
-    #[Validate('required|string|email')]
-    public string $email = '';
+    /** Gebruikersnaam of e-mailadres. */
+    #[Validate('required|string|max:255')]
+    public string $login = '';
 
     #[Validate('required|string')]
     public string $password = '';
@@ -21,27 +22,29 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
     public bool $remember = true;
 
     /**
-     * Inloggen met hetzelfde e-mailadres en wachtwoord als op de website.
+     * Inloggen met dezelfde gebruikersnaam (of hetzelfde e-mailadres) en wachtwoord als op de website.
      */
     public function login(): void
     {
         $this->validate();
 
-        $throttleKey = Str::transliterate(Str::lower($this->email).'|'.request()->ip());
+        $throttleKey = Str::transliterate(Str::lower($this->login).'|'.request()->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             event(new Lockout(request()));
 
             throw ValidationException::withMessages([
-                'email' => 'Te veel pogingen. Probeer het over '.RateLimiter::availableIn($throttleKey).' seconden opnieuw.',
+                'login' => 'Te veel pogingen. Probeer het over '.RateLimiter::availableIn($throttleKey).' seconden opnieuw.',
             ]);
         }
 
-        if (! Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
+        $field = str_contains($this->login, '@') ? 'email' : 'username';
+
+        if (! Auth::attempt([$field => trim($this->login), 'password' => $this->password], $this->remember)) {
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
-                'email' => 'Deze gegevens kloppen niet.',
+                'login' => 'Deze gegevens kloppen niet.',
             ]);
         }
 
@@ -51,7 +54,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
-                'email' => 'Deze app is alleen voor spelers van TripleB.',
+                'login' => 'Deze app is alleen voor spelers van TripleB.',
             ]);
         }
 
@@ -71,10 +74,10 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
 
     <form wire:submit="login" class="space-y-4 rounded-3xl border border-slate-700 bg-panel p-5">
         <div>
-            <label for="email" class="mb-1 block text-sm font-semibold text-slate-300">E-mailadres</label>
-            <input wire:model="email" id="email" type="email" autocomplete="email" required autofocus
+            <label for="login" class="mb-1 block text-sm font-semibold text-slate-300">Gebruikersnaam of e-mailadres</label>
+            <input wire:model="login" id="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus
                    class="w-full rounded-2xl border border-slate-700 bg-panel2 px-4 py-3 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none">
-            @error('email') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+            @error('login') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
         </div>
 
         <div>
