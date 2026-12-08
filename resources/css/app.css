@@ -30,3 +30,7 @@
         linear-gradient(125deg, rgba(2, 17, 29, 0.92), rgba(0, 83, 100, 0.72)),
         linear-gradient(160deg, #0b3b46, #04212b);
 }
+
+[x-cloak] {
+    display: none !important;
+}
