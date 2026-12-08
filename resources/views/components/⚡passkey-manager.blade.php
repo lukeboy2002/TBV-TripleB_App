@@ -96,7 +96,7 @@ new class extends Component
                 const passkey = await window.startRegistration({ optionsJSON });
                 await $wire.store(JSON.stringify(passkey));
             } catch (exception) {
-                this.error = exception?.name === 'NotAllowedError' ? 'Passkey maken is afgebroken.' : 'Passkey maken is niet gelukt.';
+                this.error = window.passkeyErrorMessage(exception, 'Passkey maken');
             } finally {
                 this.busy = false;
             }
