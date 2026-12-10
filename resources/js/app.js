@@ -5,6 +5,7 @@
  */
 
 import './echo';
+import './BioEditor';
 
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
