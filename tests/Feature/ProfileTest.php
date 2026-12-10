@@ -23,13 +23,13 @@ test('the avatar in the header leads to the profile, also for the admin', functi
 
 test('details can be changed', function () {
     $player = User::factory()->player()->create();
+    $player->profile()->create(['body' => '<p>Blijft staan</p>']);
 
     Livewire::actingAs($player)->test('profile.details')
         ->set('username', ' nieuwe-naam ')
         ->set('name', 'Nieuwe Naam')
         ->set('email', 'nieuw@example.com')
         ->set('city', 'Breda')
-        ->set('body', '<p>Hallo</p>')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -37,7 +37,7 @@ test('details can be changed', function () {
     expect($player->username)->toBe('nieuwe-naam')
         ->and($player->email)->toBe('nieuw@example.com')
         ->and($player->profile->city)->toBe('Breda')
-        ->and($player->profile->body)->toBe('<p>Hallo</p>');
+        ->and($player->profile->body)->toBe('<p>Blijft staan</p>');
 });
 
 test('a username that is taken is refused', function () {

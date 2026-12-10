@@ -6,7 +6,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 /**
- * Profiel, onderdeel Gegevens: gebruikersnaam, naam, e-mail, woonplaats en "Over mij".
+ * Profiel, onderdeel Gegevens: gebruikersnaam, naam, e-mail en woonplaats.
  * Zelfde onderdeel en teksten als op de website.
  */
 new class extends Component
@@ -19,8 +19,6 @@ new class extends Component
 
     public string $city = '';
 
-    public string $body = '';
-
     public function mount(): void
     {
         $user = $this->user();
@@ -29,7 +27,6 @@ new class extends Component
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
         $this->city = (string) $user->profile?->city;
-        $this->body = (string) $user->profile?->body;
     }
 
     public function save(): void
@@ -44,13 +41,11 @@ new class extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'city' => ['nullable', 'string', 'max:255'],
-            'body' => ['nullable', 'string', 'max:20000'],
         ], [], [
             'username' => 'gebruikersnaam',
             'name' => 'naam',
             'email' => 'e-mailadres',
             'city' => 'woonplaats',
-            'body' => 'over mij',
         ]);
 
         $user->forceFill([
@@ -61,7 +56,6 @@ new class extends Component
 
         Profile::updateOrCreate(['user_id' => $user->id], [
             'city' => $validated['city'] ?: null,
-            'body' => $validated['body'] ?: null,
         ]);
 
         $this->dispatch('profile-updated');
@@ -104,22 +98,6 @@ new class extends Component
                 <input wire:model="city" id="profile-city" type="text" autocomplete="address-level2" class="{{ $inputClass }}">
                 @error('city') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
             </div>
-        </div>
-
-        <div x-data="bioEditor($wire.entangle('body'))">
-            <p class="mb-1 block text-sm font-semibold text-slate-300">Over mij</p>
-            <div class="overflow-hidden rounded-2xl border border-slate-700 bg-panel2 focus-within:border-blue">
-                <div class="flex gap-1 border-b border-slate-700 p-1.5" role="toolbar" aria-label="Opmaak">
-                    @foreach ([['toggleBold', 'bold', 'B', 'Vet', 'font-black'], ['toggleItalic', 'italic', 'I', 'Cursief', 'italic font-serif'], ['toggleBulletList', 'bulletList', '•', 'Opsomming', 'font-black'], ['toggleOrderedList', 'orderedList', '1.', 'Genummerde lijst', 'font-bold']] as [$command, $mark, $label, $title, $style])
-                        <button type="button" x-on:click="run('{{ $command }}')" title="{{ $title }}" aria-label="{{ $title }}"
-                                x-bind:class="isActive('{{ $mark }}') ? 'bg-blue/20 text-blue' : 'text-slate-300 hover:bg-slate-700'"
-                                class="flex h-9 min-w-9 items-center justify-center rounded-xl px-2 text-sm {{ $style }}">{{ $label }}</button>
-                    @endforeach
-                </div>
-                <div x-ref="editor" wire:ignore></div>
-                <p x-show="! ready" class="px-4 py-3 text-sm text-muted">Editor laden…</p>
-            </div>
-            @error('body') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
         </div>
 
         <div class="flex items-center justify-end gap-3">
