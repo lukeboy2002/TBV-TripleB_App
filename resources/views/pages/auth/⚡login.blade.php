@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,8 +40,10 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
         }
 
         $field = str_contains($this->loginName, '@') ? 'email' : 'username';
+        $provider = Auth::guard('web')->getProvider();
+        $user = $provider->retrieveByCredentials([$field => trim($this->loginName)]);
 
-        if (! Auth::attempt([$field => trim($this->loginName), 'password' => $this->password], $this->remember)) {
+        if (! $user instanceof User || ! $provider->validateCredentials($user, ['password' => $this->password])) {
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
@@ -49,15 +52,27 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
         }
 
         RateLimiter::clear($throttleKey);
+        $provider->rehashPasswordIfRequired($user, ['password' => $this->password]);
 
-        if (! Auth::user()->canUseApp()) {
-            Auth::guard('web')->logout();
-
+        if (! $user->canUseApp()) {
             throw ValidationException::withMessages([
                 'loginName' => 'Deze app is alleen voor spelers van TripleB.',
             ]);
         }
 
+        // Tweestapsverificatie aan (op de site of in de app): eerst de code vragen.
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            session()->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => $this->remember,
+            ]);
+
+            $this->redirectRoute('two-factor.login', navigate: true);
+
+            return;
+        }
+
+        Auth::guard('web')->login($user, $this->remember);
         session()->regenerate();
 
         $this->redirectIntended(route('home', absolute: false), navigate: true);

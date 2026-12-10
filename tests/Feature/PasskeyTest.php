@@ -91,16 +91,17 @@ test('someone who may not use the app is logged out again after a passkey login'
     $this->assertGuest();
 });
 
-test('a player sees and manages their passkeys on their own page', function () {
+test('a player sees and manages their passkeys on their profile page', function () {
     $player = User::factory()->player()->create();
-    passkeyFor($player, 'Mijn iPhone');
+    passkeyFor($player, 'Werktelefoon');
 
-    Livewire::actingAs($player)->test('pages::player', ['player' => $player])
+    $this->actingAs($player)->get(route('profile'))
+        ->assertOk()
         ->assertSee('Passkeys')
-        ->assertSee('Mijn iPhone');
+        ->assertSee('Werktelefoon');
 
-    Livewire::actingAs(User::factory()->player()->create())->test('pages::player', ['player' => $player])
-        ->assertDontSee('Mijn iPhone');
+    $this->actingAs(User::factory()->player()->create())->get(route('profile'))
+        ->assertDontSee('Werktelefoon');
 });
 
 test('registering a passkey starts with options for the shared domain', function () {

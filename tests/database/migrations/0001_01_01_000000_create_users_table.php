@@ -18,7 +18,6 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->string('invited_by')->nullable();
             $table->boolean('is_banned')->default(false);
             $table->rememberToken();
             $table->foreignId('current_team_id')->nullable();

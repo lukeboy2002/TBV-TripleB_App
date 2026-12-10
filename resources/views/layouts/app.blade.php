@@ -14,13 +14,9 @@
         </a>
 
         <div class="flex items-center gap-2">
-            @if (auth()->user()->isPlayer())
-                <a href="{{ route('players.show', auth()->user()) }}" wire:navigate aria-label="Mijn pagina" title="Mijn pagina">
-                    <x-avatar :user="auth()->user()" size="h-11 w-11" class="border border-slate-700"/>
-                </a>
-            @else
+            <a href="{{ route('profile') }}" wire:navigate aria-label="Mijn profiel" title="Mijn profiel">
                 <x-avatar :user="auth()->user()" size="h-11 w-11" class="border border-slate-700"/>
-            @endif
+            </a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" aria-label="Uitloggen" title="Uitloggen"

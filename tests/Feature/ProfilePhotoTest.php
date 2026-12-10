@@ -18,10 +18,9 @@ test('the default photo from the site is shown when there is no own photo', func
 });
 
 test('a player can choose an own profile photo', function () {
-    Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
-        ->set('newPhoto', UploadedFile::fake()->image('ik.jpg', 1200, 900))
-        ->assertHasNoErrors()
-        ->assertRedirect(route('players.show', $this->player));
+    Livewire::actingAs($this->player)->test('profile.photo')
+        ->set('photo', UploadedFile::fake()->image('ik.jpg', 1200, 900))
+        ->assertHasNoErrors();
 
     $path = $this->player->refresh()->profile_photo_path;
 
@@ -33,11 +32,11 @@ test('a player can choose an own profile photo', function () {
 });
 
 test('choosing another photo replaces the previous own photo', function () {
-    $page = Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
-        ->set('newPhoto', UploadedFile::fake()->image('eerste.jpg'));
+    $page = Livewire::actingAs($this->player)->test('profile.photo')
+        ->set('photo', UploadedFile::fake()->image('eerste.jpg'));
     $firstPath = $this->player->refresh()->profile_photo_path;
 
-    $page->set('newPhoto', UploadedFile::fake()->image('tweede.jpg'));
+    $page->set('photo', UploadedFile::fake()->image('tweede.jpg'));
     $secondPath = $this->player->refresh()->profile_photo_path;
 
     expect($secondPath)->not->toBe($firstPath);
@@ -46,8 +45,8 @@ test('choosing another photo replaces the previous own photo', function () {
 });
 
 test('removing the own photo brings back the default photo and keeps it on disk', function () {
-    $page = Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
-        ->set('newPhoto', UploadedFile::fake()->image('ik.jpg'));
+    $page = Livewire::actingAs($this->player)->test('profile.photo')
+        ->set('photo', UploadedFile::fake()->image('ik.jpg'));
     $ownPath = $this->player->refresh()->profile_photo_path;
 
     $page->call('removePhoto');
@@ -61,28 +60,30 @@ test('removing the own photo brings back the default photo and keeps it on disk'
 test('a photo outside the own-photo folder is never deleted', function () {
     $this->player->forceFill(['profile_photo_path' => 'members/Antoine.jpg'])->save();
 
-    Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
+    Livewire::actingAs($this->player)->test('profile.photo')
         ->call('removePhoto');
 
     Storage::disk('tripleb')->assertExists('members/Antoine.jpg');
 });
 
-test('only the player can change the photo on their own page', function () {
+test('the photo is changed on the profile page, not on a player page', function () {
     $other = User::factory()->player()->create();
 
     Livewire::actingAs($other)->test('pages::player', ['player' => $this->player])
         ->assertDontSee('Foto wijzigen')
-        ->call('removePhoto')
-        ->assertForbidden();
+        ->assertDontSee('Profiel bewerken');
 
     Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
+        ->assertSee('Profiel bewerken');
+
+    Livewire::actingAs($this->player)->test('profile.photo')
         ->assertSee('Foto wijzigen');
 });
 
 test('a file that is not a photo is refused', function () {
-    Livewire::actingAs($this->player)->test('pages::player', ['player' => $this->player])
-        ->set('newPhoto', UploadedFile::fake()->create('notities.pdf', 10, 'application/pdf'))
-        ->assertHasErrors('newPhoto');
+    Livewire::actingAs($this->player)->test('profile.photo')
+        ->set('photo', UploadedFile::fake()->create('notities.pdf', 10, 'application/pdf'))
+        ->assertHasErrors('photo');
 
     expect($this->player->refresh()->profile_photo_path)->toBeNull();
 });

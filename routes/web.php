@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::livewire('/login', 'pages::auth.login')->name('login');
+    Route::livewire('/login/code', 'pages::auth.two-factor')->name('two-factor.login');
 });
 
 Route::passkeys();
@@ -15,6 +16,7 @@ Route::middleware(['auth', EnsurePlayer::class])->group(function () {
     Route::livewire('/stand', 'pages::standings')->name('standings');
     Route::livewire('/spelers', 'pages::players')->name('players');
     Route::livewire('/spelers/{player:username}', 'pages::player')->name('players.show');
+    Route::livewire('/profiel', 'pages::profile')->name('profile');
     Route::livewire('/historie', 'pages::history')->name('history');
     Route::livewire('/agenda', 'pages::agenda.index')->name('agenda.index');
     Route::livewire('/agenda/nieuw', 'pages::agenda.create')->name('agenda.create');
