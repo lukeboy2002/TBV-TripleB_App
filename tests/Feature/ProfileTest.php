@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Fortify;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
@@ -11,7 +13,7 @@ test('the profile page has the same sections as the website', function () {
 
     $this->actingAs($player)->get(route('profile'))
         ->assertOk()
-        ->assertSeeText(['Mijn profiel', 'Foto wijzigen', 'Gegevens', 'Wachtwoord wijzigen', 'Tweestapsverificatie', 'Passkeys']);
+        ->assertSeeText(['Mijn profiel', 'Foto wijzigen', 'Gegevens', 'Wachtwoord wijzigen', 'Tweestapsverificatie', 'Passkeys', 'Browsersessies', 'Account verwijderen']);
 });
 
 test('the avatar in the header leads to the profile, also for the admin', function () {
@@ -95,4 +97,57 @@ test('two factor can be turned on with a code from the app and off again', funct
     $component->call('ask', 'disable')->set('password', 'password')->call('confirmPassword');
 
     expect($player->fresh()->two_factor_secret)->toBeNull();
+});
+
+test('sessions of the site and the app are listed and others can be logged out', function () {
+    config(['session.driver' => 'database']);
+    $player = User::factory()->player()->create();
+    $other = User::factory()->player()->create();
+
+    DB::table('sessions')->insert([
+        ['id' => 'telefoon', 'user_id' => $player->id, 'ip_address' => '10.0.0.1', 'user_agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'payload' => '', 'last_activity' => now()->subHour()->timestamp],
+        ['id' => 'ander', 'user_id' => $other->id, 'ip_address' => '10.0.0.2', 'user_agent' => 'x', 'payload' => '', 'last_activity' => now()->timestamp],
+    ]);
+
+    $component = Livewire::actingAs($player)->test('profile.sessions')
+        ->assertSee('Safari op iPhone')
+        ->call('ask')
+        ->set('password', 'fout')
+        ->call('logoutOtherSessions')
+        ->assertHasErrors('password');
+
+    expect(DB::table('sessions')->where('id', 'telefoon')->exists())->toBeTrue();
+
+    $component->set('password', 'password')->call('logoutOtherSessions')->assertHasNoErrors();
+
+    expect(DB::table('sessions')->where('id', 'telefoon')->exists())->toBeFalse()
+        ->and(DB::table('sessions')->where('id', 'ander')->exists())->toBeTrue();
+});
+
+test('an account can be deleted with the password, the default photo stays', function () {
+    Storage::fake('tripleb');
+    Storage::disk('tripleb')->put('members/jan.jpg', 'x');
+    Storage::disk('tripleb')->put('profile-photos/eigen.jpg', 'x');
+    $player = User::factory()->player()->create(['profile_photo_path' => 'profile-photos/eigen.jpg']);
+    $player->profile()->create(['image_path' => 'members/jan.jpg']);
+
+    Livewire::actingAs($player)->test('profile.delete')
+        ->call('ask')
+        ->set('password', 'fout')
+        ->call('deleteAccount')
+        ->assertHasErrors('password');
+
+    expect(User::find($player->id))->not->toBeNull();
+
+    Livewire::actingAs($player)->test('profile.delete')
+        ->call('ask')
+        ->set('password', 'password')
+        ->call('deleteAccount')
+        ->assertRedirect(route('login'));
+
+    expect(User::find($player->id))->toBeNull()
+        ->and(DB::table('model_has_roles')->where('model_id', $player->id)->exists())->toBeFalse();
+    $this->assertGuest();
+    Storage::disk('tripleb')->assertMissing('profile-photos/eigen.jpg');
+    Storage::disk('tripleb')->assertExists('members/jan.jpg');
 });

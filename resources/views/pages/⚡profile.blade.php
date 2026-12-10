@@ -20,4 +20,6 @@ new #[Title('Mijn profiel')] class extends Component
     <livewire:profile.password />
     <livewire:profile.two-factor />
     <livewire:passkey-manager />
+    <livewire:profile.sessions />
+    <livewire:profile.delete />
 </main>
