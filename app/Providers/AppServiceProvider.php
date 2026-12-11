@@ -39,6 +39,12 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'user' => User::class,
         ]);
+
+        // Moderne foto's (o.a. van internet) ook als voorbeeld tonen voordat je ze verstuurt.
+        config(['livewire.temporary_file_upload.preview_mimes' => [
+            ...config('livewire.temporary_file_upload.preview_mimes', []),
+            'avif',
+        ]]);
     }
 
     /**

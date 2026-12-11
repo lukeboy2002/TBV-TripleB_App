@@ -154,9 +154,16 @@ new #[Title('Chat')] class extends Component
 
     <form wire:submit="send"
           class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink px-4 py-3">
-        @if ($photo?->isPreviewable())
+        @if ($photo)
             <div class="relative mb-2 inline-block">
-                <img src="{{ $photo->temporaryUrl() }}" alt="Gekozen foto" class="h-24 rounded-xl object-cover">
+                @if ($photo->isPreviewable())
+                    <img src="{{ $photo->temporaryUrl() }}" alt="Gekozen foto" class="h-24 rounded-xl object-cover">
+                @else
+                    <div class="flex h-24 max-w-56 items-center gap-2 rounded-xl bg-panel px-3 text-sm text-slate-200">
+                        <svg viewBox="0 0 24 24" class="h-6 w-6 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+                        <span class="truncate">{{ $photo->getClientOriginalName() }}</span>
+                    </div>
+                @endif
                 <button type="button" wire:click="removePhoto" aria-label="Foto weghalen"
                         class="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-700 text-white ring-2 ring-ink">✕</button>
             </div>

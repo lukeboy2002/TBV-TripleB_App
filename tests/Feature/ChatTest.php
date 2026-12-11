@@ -123,3 +123,13 @@ test('a file that is not a photo is refused', function () {
 
     expect(ChatMessage::query()->count())->toBe(0);
 });
+
+test('a chosen photo is shown as a preview before sending', function (string $file, string $expected) {
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->set('photo', UploadedFile::fake()->image($file))
+        ->assertSee($expected);
+})->with([
+    'jpg' => ['stoot.jpg', 'Gekozen foto'],
+    'avif' => ['stoot.avif', 'Gekozen foto'],
+    'heic' => ['stoot.heic', 'stoot.heic'],
+]);
