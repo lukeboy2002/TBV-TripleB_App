@@ -14,6 +14,10 @@ new class extends Component
     #[Locked]
     public bool $onChatPage = false;
 
+    /** In een menuregel naast de tekst in plaats van op de hoek van een icoon. */
+    #[Locked]
+    public bool $inline = false;
+
     public function mount(): void
     {
         $this->onChatPage = request()->routeIs('chat');
@@ -33,7 +37,7 @@ new class extends Component
 };
 ?>
 
-<span class="pointer-events-none absolute -top-1 -right-1">
+<span @class(['pointer-events-none', 'absolute -top-1.5 -right-2.5' => ! $inline])>
     @if ($this->unreadCount > 0)
         <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] leading-none font-bold text-white ring-2 ring-ink"
               aria-label="{{ $this->unreadCount }} ongelezen berichten">{{ $this->unreadCount > 9 ? '9+' : $this->unreadCount }}</span>
