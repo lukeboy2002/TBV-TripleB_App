@@ -14,3 +14,7 @@ Broadcast::channel('games', function (User $user): bool {
 Broadcast::channel('agenda', function (User $user): bool {
     return $user->canUseApp();
 });
+
+Broadcast::channel('chat', function (User $user): bool {
+    return $user->canUseApp();
+});

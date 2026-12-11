@@ -18,6 +18,7 @@ Route::middleware(['auth', EnsurePlayer::class])->group(function () {
     Route::livewire('/spelers/{player:username}', 'pages::player')->name('players.show');
     Route::livewire('/profiel', 'pages::profile')->name('profile');
     Route::livewire('/historie', 'pages::history')->name('history');
+    Route::livewire('/chat', 'pages::chat')->name('chat');
     Route::livewire('/agenda', 'pages::agenda.index')->name('agenda.index');
     Route::livewire('/agenda/nieuw', 'pages::agenda.create')->name('agenda.create');
     Route::livewire('/agenda/{event}', 'pages::agenda.show')->name('agenda.show');
