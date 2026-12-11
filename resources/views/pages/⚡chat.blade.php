@@ -129,11 +129,11 @@ new #[Title('Chat')] class extends Component
                         'rounded-bl-md bg-panel text-slate-100' => ! $isMine,
                     ])>
                         @if ($startsRun && ! $isMine)
-                            <div class="text-xs font-bold text-blue">{{ $message->user->username }}</div>
+                            <div class="text-xs font-bold text-blue">{{ $message->user->displayName() }}</div>
                         @endif
                         @if ($imageUrl = $message->imageUrl())
                             <button type="button" x-on:click="viewer = @js($imageUrl)" class="-mx-1 mt-1 mb-1 block overflow-hidden rounded-xl">
-                                <img src="{{ $imageUrl }}" alt="Foto van {{ $message->user->username }}" loading="lazy" class="max-h-80 w-full object-cover">
+                                <img src="{{ $imageUrl }}" alt="Foto van {{ $message->user->displayName() }}" loading="lazy" class="max-h-80 w-full object-cover">
                             </button>
                         @endif
                         @if ($message->body !== null)

@@ -48,7 +48,7 @@ test('the chat shows messages from everyone with the sender name', function () {
 
     $this->actingAs($player)->get(route('chat'))
         ->assertOk()
-        ->assertSee('albert')
+        ->assertSee('Albert')
         ->assertSee('Ik neem de keu mee');
 });
 
@@ -101,7 +101,7 @@ test('a player can send a photo, with or without text', function (string $body) 
         ->call('send')
         ->assertHasNoErrors()
         ->assertSet('photo', null)
-        ->assertSee('Foto van '.$player->username);
+        ->assertSee('Foto van '.$player->displayName());
 
     $message = ChatMessage::query()->sole();
     expect($message->image_path)->toStartWith('chat-photos/')
