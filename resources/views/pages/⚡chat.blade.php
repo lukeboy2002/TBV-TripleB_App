@@ -6,19 +6,23 @@ use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
-use Livewire\Attributes\Validate;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Chat')] class extends Component
 {
+    use WithFileUploads;
+
     /** Hoeveel berichten de chat laat zien. */
     public const MESSAGE_LIMIT = 100;
 
     /** De tijdzone waarin de tijden van berichten getoond worden. */
     public const DISPLAY_TIMEZONE = 'Europe/Amsterdam';
 
-    #[Validate('required|string|max:1000', as: 'bericht')]
     public string $body = '';
+
+    public ?TemporaryUploadedFile $photo = null;
 
     public function mount(): void
     {
@@ -53,12 +57,26 @@ new #[Title('Chat')] class extends Component
     public function send(SendChatMessage $sendChatMessage): void
     {
         $this->body = trim($this->body);
-        $this->validate();
 
-        $sendChatMessage(auth()->user(), $this->body);
+        $this->validate([
+            'body' => ['nullable', 'required_without:photo', 'string', 'max:1000'],
+            'photo' => ['nullable', 'image', 'max:12288'],
+        ], [
+            'body.required_without' => 'Typ een bericht of kies een foto.',
+            'body.max' => 'Je bericht is te lang (max. 1000 tekens).',
+            'photo.image' => 'Dit is geen foto.',
+            'photo.max' => 'De foto is te groot (max. 12 MB).',
+        ]);
 
-        $this->reset('body');
+        $sendChatMessage(auth()->user(), $this->body, $this->photo);
+
+        $this->reset('body', 'photo');
         $this->refreshMessages();
+    }
+
+    public function removePhoto(): void
+    {
+        $this->reset('photo');
     }
 
     public function dayLabel(ChatMessage $message): string
@@ -76,7 +94,7 @@ new #[Title('Chat')] class extends Component
 ?>
 
 <main class="px-4 pb-24"
-      x-data="{ toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
+      x-data="{ viewer: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
     <h1 class="mb-4 text-2xl font-extrabold">Chat</h1>
@@ -113,7 +131,14 @@ new #[Title('Chat')] class extends Component
                         @if ($startsRun && ! $isMine)
                             <div class="text-xs font-bold text-blue">{{ $message->user->username }}</div>
                         @endif
-                        <p class="break-words whitespace-pre-line">{{ $message->body }}</p>
+                        @if ($imageUrl = $message->imageUrl())
+                            <button type="button" x-on:click="viewer = @js($imageUrl)" class="-mx-1 mt-1 mb-1 block overflow-hidden rounded-xl">
+                                <img src="{{ $imageUrl }}" alt="Foto van {{ $message->user->username }}" loading="lazy" class="max-h-80 w-full object-cover">
+                            </button>
+                        @endif
+                        @if ($message->body !== null)
+                            <p class="break-words whitespace-pre-line">{{ $message->body }}</p>
+                        @endif
                         <div @class(['mt-0.5 text-right text-[11px]', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
                             {{ $message->created_at->setTimezone(self::DISPLAY_TIMEZONE)->format('H:i') }}
                         </div>
@@ -128,17 +153,42 @@ new #[Title('Chat')] class extends Component
     </div>
 
     <form wire:submit="send"
-          class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-end gap-2 border-t border-slate-700 bg-ink px-4 py-3">
-        <label for="chat-body" class="sr-only">Bericht</label>
-        <textarea id="chat-body" wire:model="body" rows="1" maxlength="1000" placeholder="Typ een bericht"
-                  x-on:keydown.enter="if (! $event.shiftKey && window.matchMedia('(pointer: fine)').matches) { $event.preventDefault(); $wire.send() }"
-                  class="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-700 bg-panel px-4 py-2.5 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none"></textarea>
-        <button type="submit" aria-label="Versturen" wire:loading.attr="disabled"
-                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-white active:scale-95 disabled:opacity-60">
-            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg>
-        </button>
+          class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink px-4 py-3">
+        @if ($photo?->isPreviewable())
+            <div class="relative mb-2 inline-block">
+                <img src="{{ $photo->temporaryUrl() }}" alt="Gekozen foto" class="h-24 rounded-xl object-cover">
+                <button type="button" wire:click="removePhoto" aria-label="Foto weghalen"
+                        class="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-700 text-white ring-2 ring-ink">✕</button>
+            </div>
+        @endif
+        <div wire:loading.flex wire:target="photo" class="mb-2 items-center gap-2 text-sm text-muted">Foto laden…</div>
+
+        <div class="flex items-end gap-2">
+            <label class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700" title="Foto toevoegen">
+                <span class="sr-only">Foto toevoegen</span>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>
+                </svg>
+                <input type="file" wire:model="photo" accept="image/*" class="sr-only">
+            </label>
+            <label for="chat-body" class="sr-only">Bericht</label>
+            <textarea id="chat-body" wire:model="body" rows="1" maxlength="1000" placeholder="Typ een bericht"
+                      x-on:keydown.enter="if (! $event.shiftKey && window.matchMedia('(pointer: fine)').matches) { $event.preventDefault(); $wire.send() }"
+                      class="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-700 bg-panel px-4 py-2.5 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none"></textarea>
+            <button type="submit" aria-label="Versturen" wire:loading.attr="disabled" wire:target="send,photo"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-white active:scale-95 disabled:opacity-60">
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg>
+            </button>
+        </div>
+
+        @error('body') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
+        @error('photo') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
     </form>
-    @error('body')
-        <p class="fixed bottom-[max(11.5rem,calc(10rem+env(safe-area-inset-bottom)))] left-1/2 z-10 -translate-x-1/2 rounded-xl bg-red-600 px-3 py-1 text-sm">{{ $message }}</p>
-    @enderror
+
+    {{-- Foto groot bekijken --}}
+    <div x-show="viewer" x-cloak x-transition.opacity x-on:click="viewer = null" x-on:keydown.escape.window="viewer = null"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+        <img x-bind:src="viewer" alt="Foto" class="max-h-full max-w-full rounded-xl">
+        <button type="button" aria-label="Sluiten" class="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-xl text-white">✕</button>
+    </div>
 </main>

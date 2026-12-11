@@ -3,7 +3,9 @@
 use App\Events\ChatMessageSent;
 use App\Models\ChatMessage;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 test('a player can send a message to the group chat', function () {
@@ -86,4 +88,38 @@ test('a message that arrives while the chat is open is marked as read', function
     $chat->dispatch('echo-private:chat,ChatMessageSent');
 
     expect($player->fresh()->unreadChatMessagesCount())->toBe(0);
+});
+
+test('a player can send a photo, with or without text', function (string $body) {
+    Storage::fake('tripleb');
+    Event::fake([ChatMessageSent::class]);
+    $player = User::factory()->player()->create();
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->set('photo', UploadedFile::fake()->image('biljart.jpg', 3000, 2000))
+        ->set('body', $body)
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('photo', null)
+        ->assertSee('Foto van '.$player->username);
+
+    $message = ChatMessage::query()->sole();
+    expect($message->image_path)->toStartWith('chat-photos/')
+        ->and($message->body)->toBe($body === '' ? null : $body);
+    Storage::disk('tripleb')->assertExists($message->image_path);
+    expect(getimagesizefromstring(Storage::disk('tripleb')->get($message->image_path))[0])->toBe(1600);
+})->with([
+    'photo only' => [''],
+    'photo with text' => ['Kijk deze stoot'],
+]);
+
+test('a file that is not a photo is refused', function () {
+    Storage::fake('tripleb');
+
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->set('photo', UploadedFile::fake()->create('notities.pdf', 100, 'application/pdf'))
+        ->call('send')
+        ->assertHasErrors('photo');
+
+    expect(ChatMessage::query()->count())->toBe(0);
 });
