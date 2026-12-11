@@ -49,3 +49,41 @@ test('the chat shows messages from everyone with the sender name', function () {
         ->assertSee('albert')
         ->assertSee('Ik neem de keu mee');
 });
+
+test('the chat button counts messages from others that you have not seen yet', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    ChatMessage::factory()->for($friend)->count(2)->create();
+    ChatMessage::factory()->for($player)->create();
+
+    $badge = Livewire::actingAs($player)->test('chat-badge')->assertSeeText('2');
+
+    ChatMessage::factory()->for($friend)->create();
+    $badge->dispatch('echo-private:chat,ChatMessageSent')->assertSeeText('3');
+});
+
+test('opening the chat marks everything as read', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    ChatMessage::factory()->for($friend)->count(3)->create();
+
+    Livewire::actingAs($player)->test('pages::chat');
+
+    expect($player->fresh()->unreadChatMessagesCount())->toBe(0);
+    Livewire::actingAs($player->fresh())->test('chat-badge')->assertDontSeeText('3');
+
+    ChatMessage::factory()->for($friend)->create();
+    expect($player->fresh()->unreadChatMessagesCount())->toBe(1);
+});
+
+test('a message that arrives while the chat is open is marked as read', function () {
+    Event::fake([ChatMessageSent::class]);
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $chat = Livewire::actingAs($player)->test('pages::chat');
+
+    ChatMessage::factory()->for($friend)->create();
+    $chat->dispatch('echo-private:chat,ChatMessageSent');
+
+    expect($player->fresh()->unreadChatMessagesCount())->toBe(0);
+});

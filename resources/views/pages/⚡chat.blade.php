@@ -20,10 +20,16 @@ new #[Title('Chat')] class extends Component
     #[Validate('required|string|max:1000', as: 'bericht')]
     public string $body = '';
 
+    public function mount(): void
+    {
+        auth()->user()->markChatAsRead();
+    }
+
     #[On('echo-private:chat,ChatMessageSent')]
     public function refreshMessages(): void
     {
         unset($this->messages);
+        auth()->user()->markChatAsRead();
         $this->dispatch('chat-updated');
     }
 

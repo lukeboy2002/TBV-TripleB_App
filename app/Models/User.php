@@ -29,6 +29,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
  * @property string $password
  * @property bool $is_banned
  * @property string|null $profile_photo_path
+ * @property int|null $chat_read_message_id
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -173,6 +174,44 @@ class User extends Authenticatable implements HasPasskeys
     public function displayName(): string
     {
         return Str::ucfirst($this->username);
+    }
+
+    /**
+     * Aantal chatberichten van anderen dat deze gebruiker nog niet heeft gezien.
+     */
+    public function unreadChatMessagesCount(): int
+    {
+        $readId = $this->chatReadMessageId();
+
+        return ChatMessage::query()
+            ->where('user_id', '!=', $this->id)
+            ->when($readId, fn (Builder $query, int $readId) => $query->where('id', '>', $readId))
+            ->count();
+    }
+
+    /**
+     * Onthoudt dat deze gebruiker de chat tot en met het nieuwste bericht heeft gezien.
+     */
+    public function markChatAsRead(): void
+    {
+        $latestId = ChatMessage::query()->max('id');
+
+        if ($latestId === null || (int) $latestId === $this->chatReadMessageId()) {
+            return;
+        }
+
+        // Zonder updated_at aan te passen: lezen is geen wijziging van het account.
+        static::query()->whereKey($this->id)->update(['chat_read_message_id' => (int) $latestId]);
+    }
+
+    /**
+     * Altijd vers uit de database, want de ingelogde gebruiker kan van vóór het laatste lezen zijn.
+     */
+    private function chatReadMessageId(): ?int
+    {
+        $readId = static::query()->whereKey($this->id)->value('chat_read_message_id');
+
+        return $readId === null ? null : (int) $readId;
     }
 
     /**
