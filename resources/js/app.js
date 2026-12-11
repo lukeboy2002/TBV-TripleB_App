@@ -6,6 +6,10 @@
 
 import './echo';
 
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+}
+
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
 window.browserSupportsWebAuthn = browserSupportsWebAuthn;
