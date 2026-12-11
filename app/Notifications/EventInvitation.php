@@ -32,8 +32,8 @@ class EventInvitation extends Notification implements ShouldQueue
 
         return (new MailMessage)
             ->subject('Uitnodiging: '.$this->event->title)
-            ->greeting('Hoi '.$notifiable->username.',')
-            ->line($this->invitedBy->username.' nodigt je uit voor **'.$this->event->title.'**.')
+            ->greeting('Hoi '.$notifiable->displayName().',')
+            ->line($this->invitedBy->displayName().' nodigt je uit voor **'.$this->event->title.'**.')
             ->line('📅 '.$when)
             ->when($this->event->description, fn (MailMessage $mail) => $mail->line((string) $this->event->description))
             ->action('Geef aan of je komt', route('agenda.show', $this->event))

@@ -29,7 +29,7 @@ test('the latest cup winner is the first one out in the first game of the last d
 
     Livewire::actingAs($anton)->test('pages::home')
         ->assertSee('Laatste bekerwinnaar')
-        ->assertSee($bert->username);
+        ->assertSee($bert->displayName());
 });
 
 test('the home page shows a running game and the standings', function () {
@@ -40,7 +40,7 @@ test('the home page shows a running game and the standings', function () {
 
     Livewire::actingAs($bert)->test('pages::home')
         ->assertSee('Er wordt gespeeld')
-        ->assertSeeInOrder(['Stand', $anton->username, $bert->username]);
+        ->assertSeeInOrder(['Stand', $anton->displayName(), $bert->displayName()]);
 });
 
 test('your own place is shown when you are not in the top five', function () {
@@ -51,8 +51,8 @@ test('your own place is shown when you are not in the top five', function () {
     }
 
     Livewire::actingAs($players->first())->test('pages::home')
-        ->assertSee($players->first()->username)
-        ->assertDontSee($players[1]->username);
+        ->assertSee($players->first()->displayName())
+        ->assertDontSee($players[1]->displayName());
 });
 
 test('without games or events the home page still works', function () {

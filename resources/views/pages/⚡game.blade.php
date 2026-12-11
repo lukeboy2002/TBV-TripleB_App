@@ -213,7 +213,7 @@ new #[Title('Spel')] class extends Component
                 @foreach ($this->remainingPlayers as $gamePlayer)
                     <button type="button" wire:key="remaining-{{ $gamePlayer->id }}"
                             wire:click="eliminate({{ $gamePlayer->user_id }})"
-                            wire:confirm="{{ $gamePlayer->user->username }} valt af?"
+                            wire:confirm="{{ $gamePlayer->user->displayName() }} valt af?"
                             wire:loading.attr="disabled"
                             @class([
                                 'rounded-3xl p-4 text-center transition active:scale-95 disabled:opacity-60',
@@ -221,7 +221,7 @@ new #[Title('Spel')] class extends Component
                                 'border border-slate-700 bg-gradient-to-b from-panel2 to-panel hover:border-slate-500' => ! $loop->first,
                             ])>
                         <x-avatar :user="$gamePlayer->user" size="h-14 w-14" class="mx-auto" />
-                        <p class="mt-2 truncate text-lg font-bold">{{ $gamePlayer->user->username }}</p>
+                        <p class="mt-2 truncate text-lg font-bold">{{ $gamePlayer->user->displayName() }}</p>
                         @if ($loop->first && $game->gamePlayers->whereNotNull('position')->isEmpty())
                             <p class="text-sm font-semibold text-blue-100">▶ Begint · tik als je af bent</p>
                         @else
@@ -245,7 +245,7 @@ new #[Title('Spel')] class extends Component
                                 @php($isCupWinner = (bool) $this->cupPlayer?->is($gamePlayer))
                                 <i @class(['h-7 w-1 rounded-full', 'bg-amber-400' => $isCupWinner, 'bg-slate-500' => ! $isCupWinner])></i>
                                 <span class="w-6 text-muted tabular-nums">{{ $gamePlayer->position }}.</span>
-                                <span class="flex-1">{{ $gamePlayer->user->username }} @if ($isCupWinner) 🏆 @endif</span>
+                                <span class="flex-1">{{ $gamePlayer->user->displayName() }} @if ($isCupWinner) 🏆 @endif</span>
                                 <b class="tabular-nums">{{ $gamePlayer->points }} pt</b>
                             </div>
                         @endforeach
@@ -277,7 +277,7 @@ new #[Title('Spel')] class extends Component
                                     'border-slate-700 bg-panel2 text-slate-300' => ! $isSelected,
                                 ])>
                             <x-avatar :user="$player" size="h-11 w-11" />
-                            <span class="w-full truncate text-center font-semibold">{{ $player->username }}</span>
+                            <span class="w-full truncate text-center font-semibold">{{ $player->displayName() }}</span>
                         </button>
                     @endforeach
                 </div>

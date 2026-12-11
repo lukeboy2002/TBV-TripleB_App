@@ -33,7 +33,7 @@ new #[Title('Spelers')] class extends Component
         @foreach ($this->players as $player)
             <a href="{{ route('players.show', $player) }}" wire:navigate wire:key="player-{{ $player->id }}" class="block rounded-3xl border border-slate-700 bg-gradient-to-b from-panel2 to-panel p-4 text-center hover:border-slate-500">
                 <x-avatar :user="$player" size="h-16 w-16" class="mx-auto" />
-                <p class="mt-2 truncate text-lg font-bold">{{ $player->username }}</p>
+                <p class="mt-2 truncate text-lg font-bold">{{ $player->displayName() }}</p>
                 <p class="truncate text-sm text-muted">{{ $player->profile?->city ?? $player->name }}</p>
                 <p class="mt-1 text-xs text-slate-400">{{ $player->game_players_count }} {{ $player->game_players_count === 1 ? 'wedstrijd' : 'wedstrijden' }}</p>
             </a>

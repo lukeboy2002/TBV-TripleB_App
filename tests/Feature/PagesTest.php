@@ -19,7 +19,7 @@ test('the standings rank players by points', function () {
     app(EliminatePlayer::class)($game, $loser->id);
 
     Livewire::actingAs($winner)->test('pages::standings')
-        ->assertSeeInOrder([$winner->username, $loser->username]);
+        ->assertSeeInOrder([$winner->displayName(), $loser->displayName()]);
 });
 
 test('the home page shows the next event from the agenda', function () {
@@ -35,8 +35,8 @@ test('history lists completed games', function () {
     app(EliminatePlayer::class)($game, $first->id);
 
     Livewire::actingAs($first)->test('pages::history')
-        ->assertSee($first->username)
-        ->assertSee($second->username)
+        ->assertSee($first->displayName())
+        ->assertSee($second->displayName())
         ->assertDontSee('Nog geen wedstrijden gespeeld.');
 });
 
@@ -45,7 +45,7 @@ test('the admin is not listed as a player', function () {
     User::factory()->player()->create(['username' => 'albert']);
 
     foreach (['pages::game', 'pages::standings', 'pages::players'] as $page) {
-        Livewire::actingAs($admin)->test($page)->assertSee('albert')->assertDontSee('beheerder');
+        Livewire::actingAs($admin)->test($page)->assertSee('Albert')->assertDontSee('Beheerder');
     }
 });
 
@@ -79,4 +79,10 @@ test('the team photo from the site is shown on the home page', function () {
     Storage::disk('tripleb')->put('assets/members.jpg', 'foto');
 
     $this->actingAs($player)->get('/')->assertSee('Teamfoto')->assertSee('/storage/assets/members.jpg');
+});
+
+test('usernames are shown with a capital letter', function () {
+    $player = User::factory()->player()->create(['username' => 'albert']);
+
+    $this->actingAs($player)->get(route('players'))->assertSee('Albert')->assertDontSee('>albert<', false);
 });

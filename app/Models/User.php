@@ -168,6 +168,14 @@ class User extends Authenticatable implements HasPasskeys
     }
 
     /**
+     * De gebruikersnaam zoals hij overal getoond wordt: met een hoofdletter.
+     */
+    public function displayName(): string
+    {
+        return Str::ucfirst($this->username);
+    }
+
+    /**
      * Eigen gekozen foto, anders de standaardfoto van de site (members/…).
      */
     public function avatarUrl(): ?string

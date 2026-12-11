@@ -46,8 +46,8 @@ new #[Title('Historie')] class extends Component
                 </div>
                 @if ($cupPlayer = $game->gamePlayers->first(fn ($gamePlayer) => $gamePlayer->hasWonCup() && $gamePlayer->cup_photo_path))
                     <figure class="relative mb-3 overflow-hidden rounded-2xl">
-                        <img src="{{ $cupPlayer->cupPhotoUrl() }}" alt="Bekerfoto van {{ $cupPlayer->user->username }}" loading="lazy" class="aspect-[4/3] w-full object-cover">
-                        <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pt-8 pb-2 text-sm font-bold">🏆 {{ $cupPlayer->user->username }}</figcaption>
+                        <img src="{{ $cupPlayer->cupPhotoUrl() }}" alt="Bekerfoto van {{ $cupPlayer->user->displayName() }}" loading="lazy" class="aspect-[4/3] w-full object-cover">
+                        <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pt-8 pb-2 text-sm font-bold">🏆 {{ $cupPlayer->user->displayName() }}</figcaption>
                     </figure>
                 @endif
 
@@ -60,7 +60,7 @@ new #[Title('Historie')] class extends Component
                             'bg-slate-600' => ! $gamePlayer->is_winner && ! $cupPlayer?->is($gamePlayer),
                         ])></i>
                         <span class="flex-1">
-                            {{ $gamePlayer->user->username }}
+                            {{ $gamePlayer->user->displayName() }}
                             @if ($gamePlayer->is_winner) 👑 @endif
                             @if ($cupPlayer?->is($gamePlayer)) 🏆 @endif
                         </span>

@@ -90,7 +90,7 @@ test('the player page shows profile, statistics and cup photos', function () {
     app(SaveCupPhoto::class)($game->gamePlayers()->where('user_id', $anton->id)->sole(), UploadedFile::fake()->image('beker.jpg'));
 
     Livewire::actingAs($bert)->test('pages::player', ['player' => $anton])
-        ->assertSee($anton->username)
+        ->assertSee($anton->displayName())
         ->assertSee('Utrecht')
         ->assertSeeHtml('<p>Speelt al <strong>20 jaar</strong></p>')
         ->assertDontSeeHtml('onclick')

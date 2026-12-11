@@ -59,7 +59,7 @@ new class extends Component
     <div class="flex items-center gap-4">
         <x-avatar :user="$user" size="h-20 w-20" class="border-2 border-white/30 object-top" />
         <div class="min-w-0">
-            <h2 class="truncate text-2xl font-black tracking-tight">{{ $user->username }}</h2>
+            <h2 class="truncate text-2xl font-black tracking-tight">{{ $user->displayName() }}</h2>
             <p class="truncate text-sm text-slate-200">{{ $user->name }}@if ($user->profile?->city) · {{ $user->profile->city }}@endif</p>
         </div>
     </div>

@@ -60,7 +60,7 @@ test('the invitation mail links to the event in the app', function () {
 
     expect($mail->subject)->toBe('Uitnodiging: Biljartavond')
         ->and($mail->actionUrl)->toBe(route('agenda.show', $event))
-        ->and(implode(' ', $mail->introLines))->toContain('antoine nodigt je uit');
+        ->and(implode(' ', $mail->introLines))->toContain('Antoine nodigt je uit');
 });
 
 test('the creator is attending straight away', function () {

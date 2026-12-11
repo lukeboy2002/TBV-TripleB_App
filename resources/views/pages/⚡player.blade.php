@@ -81,7 +81,7 @@ new #[Title('Speler')] class extends Component
         <div class="flex items-center gap-4">
             <x-avatar :user="$player" size="h-20 w-20" class="border-2 border-white/30" />
             <div class="min-w-0">
-                <h1 class="truncate text-3xl font-black tracking-tight">{{ $player->username }}</h1>
+                <h1 class="truncate text-3xl font-black tracking-tight">{{ $player->displayName() }}</h1>
                 <p class="truncate text-sm text-slate-200">{{ $player->name }}@if ($player->profile?->city) · {{ $player->profile->city }}@endif</p>
                 @if ($stats['rank'])
                     <p class="mt-1 text-sm font-semibold text-cyan-100">#{{ $stats['rank'] }} van {{ $stats['players_ranked'] }} in de stand</p>
@@ -176,7 +176,7 @@ new #[Title('Speler')] class extends Component
     {{-- Over mij --}}
     @if ($player->profile && trim(strip_tags((string) $player->profile->body)) !== '')
         <section class="mt-4 space-y-2 rounded-3xl border border-slate-700 bg-panel/90 p-4 text-sm text-slate-200 [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc">
-            <h2 class="text-base font-bold text-slate-100">Over {{ $player->username }}</h2>
+            <h2 class="text-base font-bold text-slate-100">Over {{ $player->displayName() }}</h2>
             {!! $player->profile->safeBody() !!}
         </section>
     @endif

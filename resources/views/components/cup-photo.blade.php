@@ -3,14 +3,14 @@
 {{-- Bekerfoto van wie als eerste afviel in de eerste wedstrijd van de dag. --}}
 <section {{ $attributes->class('overflow-hidden rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/20 to-panel') }}>
     @if ($photoUrl = $gamePlayer->cupPhotoUrl())
-        <img src="{{ $photoUrl }}" alt="Bekerfoto van {{ $gamePlayer->user->username }}" class="h-48 w-full object-cover">
+        <img src="{{ $photoUrl }}" alt="Bekerfoto van {{ $gamePlayer->user->displayName() }}" class="h-48 w-full object-cover">
     @endif
 
     <div class="flex items-center gap-3 p-4">
         <span class="text-3xl" aria-hidden="true">🏆</span>
         <div class="min-w-0 flex-1">
             <p class="text-xs font-semibold tracking-[.18em] text-amber-200/80 uppercase">Beker</p>
-            <p class="truncate text-lg font-black">{{ $gamePlayer->user->username }}</p>
+            <p class="truncate text-lg font-black">{{ $gamePlayer->user->displayName() }}</p>
         </div>
 
         @if ($canUpload && ! $photoUrl)

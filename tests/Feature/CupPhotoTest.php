@@ -127,7 +127,7 @@ test('history shows the cup photo', function () {
     app(SaveCupPhoto::class)($game->gamePlayers()->where('position', 1)->sole(), UploadedFile::fake()->image('beker.jpg'));
     app(EliminatePlayer::class)($game, $users[1]->id);
 
-    Livewire::actingAs($users[0])->test('pages::history')->assertSee('Bekerfoto van '.$users[0]->username);
+    Livewire::actingAs($users[0])->test('pages::history')->assertSee('Bekerfoto van '.$users[0]->displayName());
 });
 
 test('after a finished game the cup photo can still be taken until there is one', function () {

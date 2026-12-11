@@ -79,7 +79,7 @@ new #[Title('Stand')] class extends Component
                 <span @class(['w-6 text-center font-black tabular-nums', 'text-blue' => $loop->iteration <= 3, 'text-muted' => $loop->iteration > 3])>{{ $loop->iteration }}</span>
                 <x-avatar :user="$player" size="h-10 w-10" />
                 <div class="min-w-0 flex-1">
-                    <p class="truncate font-bold">{{ $player->username }}</p>
+                    <p class="truncate font-bold">{{ $player->displayName() }}</p>
                     <p class="text-xs text-muted">
                         {{ $player->total_games_played }} gespeeld · {{ $player->total_games_won }} 👑 · {{ $player->total_cups_won }} 🏆
                     </p>

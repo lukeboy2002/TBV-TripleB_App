@@ -80,7 +80,7 @@ new #[Title('Agenda')] class extends Component
     <a href="{{ route('agenda.index') }}" wire:navigate class="text-sm font-semibold text-blue">‹ Agenda</a>
 
     <section class="pool-felt mt-2 overflow-hidden rounded-3xl border border-slate-700/80 p-5 shadow-xl">
-        <p class="text-xs font-semibold tracking-[.18em] text-cyan-100/80 uppercase">Uitnodiging van {{ $event->user->username }}</p>
+        <p class="text-xs font-semibold tracking-[.18em] text-cyan-100/80 uppercase">Uitnodiging van {{ $event->user->displayName() }}</p>
         <h1 class="mt-2 text-3xl font-black tracking-tight">{{ $event->title }}</h1>
         @if ($event->description)
             <p class="mt-1 text-sm text-slate-200">{{ $event->description }}</p>
@@ -119,7 +119,7 @@ new #[Title('Agenda')] class extends Component
                 <div class="flex flex-wrap gap-2">
                     @foreach ($group as $attendance)
                         <span wire:key="attendance-{{ $attendance->id }}" class="flex items-center gap-2 rounded-full bg-panel2 py-1 pr-3 pl-1 text-sm">
-                            <x-avatar :user="$attendance->user" size="h-7 w-7" /> {{ $attendance->user->username }}
+                            <x-avatar :user="$attendance->user" size="h-7 w-7" /> {{ $attendance->user->displayName() }}
                         </span>
                     @endforeach
                 </div>
@@ -131,7 +131,7 @@ new #[Title('Agenda')] class extends Component
             <div class="flex flex-wrap gap-2">
                 @foreach ($this->notResponded as $player)
                     <span wire:key="pending-{{ $player->id }}" class="flex items-center gap-2 rounded-full border border-slate-700 py-1 pr-3 pl-1 text-sm text-muted">
-                        <x-avatar :user="$player" size="h-7 w-7" /> {{ $player->username }}
+                        <x-avatar :user="$player" size="h-7 w-7" /> {{ $player->displayName() }}
                     </span>
                 @endforeach
             </div>

@@ -135,7 +135,7 @@ new #[Title('Home')] class extends Component
                @class(['flex items-center gap-3 border-b border-slate-700/70 py-2.5 text-sm last:border-0', 'rounded-xl bg-blue/10 px-2' => $player->id === auth()->id()])>
                 <span @class(['w-6 text-center font-black tabular-nums', 'text-blue' => $index < 3, 'text-muted' => $index >= 3])>{{ $index + 1 }}</span>
                 <x-avatar :user="$player" size="h-8 w-8" />
-                <span class="flex-1 truncate font-semibold">{{ $player->username }}</span>
+                <span class="flex-1 truncate font-semibold">{{ $player->displayName() }}</span>
                 <span class="text-xs text-muted">{{ $player->total_games_played }} gesp.</span>
                 <b class="w-14 text-right tabular-nums">{{ $player->total_points }}</b>
             </a>
