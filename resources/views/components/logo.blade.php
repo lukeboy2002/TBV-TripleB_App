@@ -8,5 +8,5 @@
 {{--    </svg>--}}
 {{--</div>--}}
 <div class="focus:outline-none">
-    <img class="lg:block max-h-14 w-auto" src="{{asset('storage/logo/TripleB_white.png')}}" alt="TripleB">
+    <img class="lg:block max-h-14 w-auto" src="{{ Storage::disk('tripleb')->url('assets/TripleB_white.png') }}" alt="TripleB">
 </div>
