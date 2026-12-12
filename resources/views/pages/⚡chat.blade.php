@@ -188,14 +188,20 @@ new #[Title('Chat')] class extends Component
                                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl transition hover:bg-slate-700 active:scale-90"
                                     aria-label="Reageer met {{ $emoji }}">{{ $emoji }}</button>
                         @endforeach
-                        <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="menu = null; $nextTick(() => document.getElementById('chat-body')?.focus())"
-                                class="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-l border-slate-600 text-slate-200 transition hover:bg-slate-700 active:scale-90"
+                    </div>
+                    {{-- Knopjes naast het bericht: beantwoorden met citaat en een emoji kiezen --}}
+                    <div @class(['absolute top-1/2 flex -translate-y-1/2 flex-col gap-1', '-left-9' => $isMine, '-right-9' => ! $isMine])>
+                        <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="$nextTick(() => document.getElementById('chat-body')?.focus())"
+                                class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
                                 aria-label="Beantwoorden" title="Beantwoorden">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 6 6v5" stroke-linecap="round"/></svg>
+                            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 6 6v5" stroke-linecap="round"/></svg>
+                        </button>
+                        <button type="button" x-on:click.stop="menu = menu === {{ $message->id }} ? null : {{ $message->id }}"
+                                class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
+                                aria-label="Reageren met een emoji" title="Reageren met een emoji">
+                            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" stroke-linecap="round"/><path d="M9 9.5h.01M15 9.5h.01" stroke-linecap="round" stroke-width="3"/></svg>
                         </button>
                     </div>
-                    <button type="button" x-on:click="menu = menu === {{ $message->id }} ? null : {{ $message->id }}" aria-label="Reageren"
-                            @class(['absolute top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-panel2 text-sm text-muted opacity-0 transition group-hover:opacity-100 [@media(pointer:fine)]:flex', '-left-9' => $isMine, '-right-9' => ! $isMine])>☺</button>
                     <div @class([
                         'rounded-2xl px-3 py-2 select-none [-webkit-touch-callout:none]',
                         'rounded-br-md bg-blue text-white' => $isMine,
