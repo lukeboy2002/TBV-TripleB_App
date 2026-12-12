@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\ChatMessage;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -10,13 +11,24 @@ use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
- * Melding op je telefoon bij een nieuw chatbericht. Gaat via de wachtrij, zodat versturen niet wacht.
+ * Melding op je telefoon bij een nieuw chatbericht. Gaat via de wachtrij en wacht even ({@see self::DELAY_SECONDS}):
+ * wie de chat open heeft, heeft het bericht dan al gezien en krijgt geen melding.
  */
 class NewChatMessage extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public ChatMessage $message) {}
+    public const DELAY_SECONDS = 5;
+
+    public function __construct(public ChatMessage $message)
+    {
+        $this->delay(now()->addSeconds(self::DELAY_SECONDS));
+    }
+
+    public function shouldSend(User $notifiable, string $channel): bool
+    {
+        return ! $this->message->fresh()?->isDeleted() && ! $notifiable->hasSeenChatMessage($this->message);
+    }
 
     /**
      * @return array<int, string>

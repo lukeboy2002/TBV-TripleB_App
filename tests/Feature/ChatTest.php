@@ -380,3 +380,18 @@ test('a new message notifies the other players with notifications on, but not th
     });
     Notification::assertNotSentTo([$writer, $withoutNotifications], NewChatMessage::class);
 });
+
+test('no notification for someone who already saw the message in the open chat, or when it was deleted', function () {
+    $writer = User::factory()->player()->create();
+    $reader = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($writer)->create();
+    $notification = new NewChatMessage($message);
+
+    expect($notification->shouldSend($reader, 'webpush'))->toBeTrue();
+
+    $reader->markChatAsRead();
+    expect($notification->shouldSend($reader->fresh(), 'webpush'))->toBeFalse();
+
+    $deleted = ChatMessage::factory()->for($writer)->create(['body' => null, 'deleted_at' => now()]);
+    expect((new NewChatMessage($deleted))->shouldSend(User::factory()->player()->create(), 'webpush'))->toBeFalse();
+});

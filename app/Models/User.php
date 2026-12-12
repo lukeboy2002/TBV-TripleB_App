@@ -209,6 +209,14 @@ class User extends Authenticatable implements HasPasskeys
     /**
      * Altijd vers uit de database, want de ingelogde gebruiker kan van vóór het laatste lezen zijn.
      */
+    /**
+     * Heeft deze speler het bericht al gezien (de chat stond open toen het binnenkwam)?
+     */
+    public function hasSeenChatMessage(ChatMessage $message): bool
+    {
+        return ($this->chatReadMessageId() ?? 0) >= $message->id;
+    }
+
     private function chatReadMessageId(): ?int
     {
         $readId = static::query()->whereKey($this->id)->value('chat_read_message_id');
