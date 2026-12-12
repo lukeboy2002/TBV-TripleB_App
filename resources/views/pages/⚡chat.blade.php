@@ -5,6 +5,7 @@ use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageReaction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -22,6 +23,12 @@ new #[Title('Chat')] class extends Component
 
     /** Hoeveel berichten de chat laat zien. */
     public const MESSAGE_LIMIT = 100;
+
+    /** Zoveel eerdere berichten komen er per keer bij. */
+    public const OLDER_MESSAGES_STEP = 50;
+
+    #[Locked]
+    public int $messageLimit = self::MESSAGE_LIMIT;
 
     /** De tijdzone waarin de tijden van berichten getoond worden. */
     public const DISPLAY_TIMEZONE = 'Europe/Amsterdam';
@@ -60,23 +67,46 @@ new #[Title('Chat')] class extends Component
     #[Computed]
     public function messages(): Collection
     {
-        return ChatMessage::query()
+        return $this->messagesQuery()
             ->with(['user.profile', 'reactions.user', 'replyTo.user'])
             ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
             ->withExists(['starredBy as starred_by_me' => fn ($query) => $query->whereKey(auth()->id())])
-            ->when($this->filter === 'starred', fn ($query) => $query->whereHas('starredBy', fn ($query) => $query->whereKey(auth()->id())))
-            ->when($this->filter === 'photos', fn ($query) => $query->whereNotNull('image_path')->whereNull('deleted_at'))
             ->latest('id')
-            ->limit(self::MESSAGE_LIMIT)
+            ->limit($this->messageLimit)
             ->get()
             ->reverse()
             ->values();
     }
 
+    #[Computed]
+    public function hasOlderMessages(): bool
+    {
+        return $this->messagesQuery()->count() > $this->messageLimit;
+    }
+
+    public function loadOlderMessages(): void
+    {
+        $this->messageLimit += self::OLDER_MESSAGES_STEP;
+        unset($this->messages, $this->hasOlderMessages);
+    }
+
+    /**
+     * De berichten die bij het gekozen filter horen.
+     *
+     * @return Builder<ChatMessage>
+     */
+    private function messagesQuery(): Builder
+    {
+        return ChatMessage::query()
+            ->when($this->filter === 'starred', fn ($query) => $query->whereHas('starredBy', fn ($query) => $query->whereKey(auth()->id())))
+            ->when($this->filter === 'photos', fn ($query) => $query->whereNotNull('image_path')->whereNull('deleted_at'));
+    }
+
     public function showFilter(string $filter): void
     {
         $this->filter = array_key_exists($filter, self::FILTERS) ? $filter : 'all';
-        unset($this->messages);
+        $this->messageLimit = self::MESSAGE_LIMIT;
+        unset($this->messages, $this->hasOlderMessages);
         $this->dispatch('chat-updated');
     }
 
@@ -297,6 +327,16 @@ new #[Title('Chat')] class extends Component
 
     @php($previous = null)
     <div class="space-y-1">
+        @if ($this->hasOlderMessages)
+            <div class="mb-3 text-center">
+                <button type="button" wire:loading.attr="disabled" wire:target="loadOlderMessages"
+                        x-on:click="const height = document.body.scrollHeight; $wire.loadOlderMessages().then(() => requestAnimationFrame(() => window.scrollBy(0, document.body.scrollHeight - height)))"
+                        class="rounded-full bg-panel2 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-60">
+                    <span wire:loading.remove wire:target="loadOlderMessages">Eerdere berichten laden</span>
+                    <span wire:loading wire:target="loadOlderMessages">Laden…</span>
+                </button>
+            </div>
+        @endif
         @forelse ($this->messages as $message)
             @php($isMine = $message->user_id === auth()->id())
             @php($day = $this->dayLabel($message))

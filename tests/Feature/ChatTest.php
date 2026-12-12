@@ -395,3 +395,24 @@ test('no notification for someone who already saw the message in the open chat, 
     $deleted = ChatMessage::factory()->for($writer)->create(['body' => null, 'deleted_at' => now()]);
     expect((new NewChatMessage($deleted))->shouldSend(User::factory()->player()->create(), 'webpush'))->toBeFalse();
 });
+
+test('older messages can be loaded when there are more than fit at once', function () {
+    $player = User::factory()->player()->create();
+    ChatMessage::factory()->create(['body' => 'Het allereerste bericht']);
+    ChatMessage::factory()->count(100)->create(['body' => 'Later bericht']);
+
+    $chat = Livewire::actingAs($player)->test('pages::chat')
+        ->assertSee('Eerdere berichten laden')
+        ->assertDontSee('Het allereerste bericht');
+
+    $chat->call('loadOlderMessages')
+        ->assertSee('Het allereerste bericht')
+        ->assertDontSee('Eerdere berichten laden');
+});
+
+test('there is no button for older messages when everything is shown', function () {
+    ChatMessage::factory()->count(3)->create();
+
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->assertDontSee('Eerdere berichten laden');
+});
