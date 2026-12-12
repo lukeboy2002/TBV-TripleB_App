@@ -175,3 +175,40 @@ test('only the offered emojis can be used', function () {
 
     expect($message->reactions()->count())->toBe(0);
 });
+
+test('a player can reply to a message, which shows the quote above it', function () {
+    Event::fake([ChatMessageSent::class]);
+    $player = User::factory()->player()->create();
+    $original = ChatMessage::factory()->for(User::factory()->player()->create(['username' => 'albert']))->create(['body' => 'Wie komt er vanavond?']);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->call('replyTo', $original->id)
+        ->assertSee('Antwoord aan Albert')
+        ->set('body', 'Ik kom!')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('replyToId', null)
+        ->assertDontSee('Antwoord aan Albert');
+
+    $reply = ChatMessage::query()->latest('id')->first();
+    expect($reply->reply_to_id)->toBe($original->id);
+});
+
+test('a reply can be cancelled before sending', function () {
+    Event::fake([ChatMessageSent::class]);
+    $original = ChatMessage::factory()->create();
+
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->call('replyTo', $original->id)
+        ->call('cancelReply')
+        ->set('body', 'Los bericht')
+        ->call('send');
+
+    expect(ChatMessage::query()->latest('id')->first()->reply_to_id)->toBeNull();
+});
+
+test('a quote of a photo without text says photo', function () {
+    $original = ChatMessage::factory()->create(['body' => null, 'image_path' => 'chat-photos/x.jpg']);
+
+    expect($original->excerpt())->toBe('Foto');
+});

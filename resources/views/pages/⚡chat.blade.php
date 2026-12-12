@@ -26,6 +26,9 @@ new #[Title('Chat')] class extends Component
 
     public ?TemporaryUploadedFile $photo = null;
 
+    /** Het bericht waarop je antwoordt (citaat boven je bericht). */
+    public ?int $replyToId = null;
+
     public function mount(): void
     {
         auth()->user()->markChatAsRead();
@@ -48,7 +51,7 @@ new #[Title('Chat')] class extends Component
     public function messages(): Collection
     {
         return ChatMessage::query()
-            ->with(['user.profile', 'reactions.user'])
+            ->with(['user.profile', 'reactions.user', 'replyTo.user'])
             ->latest('id')
             ->limit(self::MESSAGE_LIMIT)
             ->get()
@@ -70,9 +73,10 @@ new #[Title('Chat')] class extends Component
             'photo.max' => 'De foto is te groot (max. 12 MB).',
         ]);
 
-        $sendChatMessage(auth()->user(), $this->body, $this->photo);
+        $sendChatMessage(auth()->user(), $this->body, $this->photo, $this->replyingTo);
 
-        $this->reset('body', 'photo');
+        $this->reset('body', 'photo', 'replyToId');
+        unset($this->replyingTo);
         $this->refreshMessages();
     }
 
@@ -103,6 +107,24 @@ new #[Title('Chat')] class extends Component
                 'names' => $reactions->map(fn (ChatMessageReaction $reaction): string => $reaction->user->displayName())->join(', '),
                 'mine' => $reactions->contains('user_id', auth()->id()),
             ]);
+    }
+
+    public function replyTo(int $messageId): void
+    {
+        $this->replyToId = ChatMessage::query()->findOrFail($messageId)->id;
+        unset($this->replyingTo);
+    }
+
+    public function cancelReply(): void
+    {
+        $this->reset('replyToId');
+        unset($this->replyingTo);
+    }
+
+    #[Computed]
+    public function replyingTo(): ?ChatMessage
+    {
+        return $this->replyToId ? ChatMessage::query()->with('user')->find($this->replyToId) : null;
     }
 
     public function removePhoto(): void
@@ -138,7 +160,7 @@ new #[Title('Chat')] class extends Component
             @php($newDay = $previous === null || $this->dayLabel($previous) !== $day)
             @php($startsRun = $newDay || $previous->user_id !== $message->user_id)
 
-            <div wire:key="message-{{ $message->id }}">
+            <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="scroll-mt-24">
                 @if ($newDay)
                     <div class="my-4 text-center">
                         <span class="rounded-full bg-panel2 px-3 py-1 text-xs font-semibold text-muted">{{ $day }}</span>
@@ -166,6 +188,11 @@ new #[Title('Chat')] class extends Component
                                     class="flex h-10 w-10 items-center justify-center rounded-full text-2xl transition hover:bg-slate-700 active:scale-90"
                                     aria-label="Reageer met {{ $emoji }}">{{ $emoji }}</button>
                         @endforeach
+                        <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="menu = null; $nextTick(() => document.getElementById('chat-body')?.focus())"
+                                class="flex h-10 w-10 items-center justify-center rounded-full text-slate-200 transition hover:bg-slate-700 active:scale-90"
+                                aria-label="Beantwoorden" title="Beantwoorden">
+                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 6 6v5" stroke-linecap="round"/></svg>
+                        </button>
                     </div>
                     <button type="button" x-on:click="menu = menu === {{ $message->id }} ? null : {{ $message->id }}" aria-label="Reageren"
                             @class(['absolute top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-panel2 text-sm text-muted opacity-0 transition group-hover:opacity-100 [@media(pointer:fine)]:flex', '-left-9' => $isMine, '-right-9' => ! $isMine])>☺</button>
@@ -176,6 +203,13 @@ new #[Title('Chat')] class extends Component
                     ])>
                         @if ($startsRun && ! $isMine)
                             <div class="text-xs font-bold text-blue">{{ $message->user->displayName() }}</div>
+                        @endif
+                        @if ($message->replyTo)
+                            <button type="button" x-on:click="document.getElementById('message-{{ $message->reply_to_id }}')?.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                                    @class(['mt-1 mb-1 block w-full rounded-lg border-l-4 px-2 py-1 text-left text-sm', 'border-white/70 bg-white/15' => $isMine, 'border-blue bg-ink/40' => ! $isMine])>
+                                <span @class(['block text-xs font-bold', 'text-white' => $isMine, 'text-blue' => ! $isMine])>{{ $message->replyTo->user->displayName() }}</span>
+                                <span @class(['line-clamp-2', 'text-white/80' => $isMine, 'text-slate-300' => ! $isMine])>{{ $message->replyTo->excerpt() }}</span>
+                            </button>
                         @endif
                         @if ($imageUrl = $message->imageUrl())
                             <button type="button" x-on:click="viewer = @js($imageUrl)" class="-mx-1 mt-1 mb-1 block overflow-hidden rounded-xl">
@@ -214,6 +248,15 @@ new #[Title('Chat')] class extends Component
 
     <form wire:submit="send"
           class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink px-4 py-3">
+        @if ($replying = $this->replyingTo)
+            <div class="mb-2 flex items-start gap-2 rounded-xl border-l-4 border-blue bg-panel px-3 py-2">
+                <div class="min-w-0 flex-1 text-sm">
+                    <div class="text-xs font-bold text-blue">Antwoord aan {{ $replying->user->displayName() }}</div>
+                    <div class="truncate text-slate-300">{{ $replying->excerpt() }}</div>
+                </div>
+                <button type="button" wire:click="cancelReply" aria-label="Niet meer beantwoorden" class="text-muted hover:text-slate-200">✕</button>
+            </div>
+        @endif
         @if ($photo)
             <div class="relative mb-2 inline-block">
                 @if ($photo->isPreviewable())
