@@ -1,7 +1,9 @@
 <?php
 
 use App\Actions\Chat\SendChatMessage;
+use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
+use App\Models\ChatMessageReaction;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -46,7 +48,7 @@ new #[Title('Chat')] class extends Component
     public function messages(): Collection
     {
         return ChatMessage::query()
-            ->with('user.profile')
+            ->with(['user.profile', 'reactions.user'])
             ->latest('id')
             ->limit(self::MESSAGE_LIMIT)
             ->get()
@@ -74,6 +76,35 @@ new #[Title('Chat')] class extends Component
         $this->refreshMessages();
     }
 
+    #[On('echo-private:chat,ChatReactionChanged')]
+    public function refreshReactions(): void
+    {
+        unset($this->messages);
+    }
+
+    public function react(int $messageId, string $emoji, ToggleChatReaction $toggleChatReaction): void
+    {
+        $toggleChatReaction(auth()->user(), ChatMessage::query()->findOrFail($messageId), $emoji);
+
+        $this->refreshReactions();
+    }
+
+    /**
+     * De reacties op een bericht per emoji, met wie ze gaf.
+     *
+     * @return Collection<string, array{count: int, names: string, mine: bool}>
+     */
+    public function reactionSummary(ChatMessage $message): Collection
+    {
+        return $message->reactions
+            ->groupBy('emoji')
+            ->map(fn (Collection $reactions): array => [
+                'count' => $reactions->count(),
+                'names' => $reactions->map(fn (ChatMessageReaction $reaction): string => $reaction->user->displayName())->join(', '),
+                'mine' => $reactions->contains('user_id', auth()->id()),
+            ]);
+    }
+
     public function removePhoto(): void
     {
         $this->reset('photo');
@@ -94,7 +125,7 @@ new #[Title('Chat')] class extends Component
 ?>
 
 <main class="px-4 pb-24"
-      x-data="{ viewer: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
+      x-data="{ viewer: null, menu: null, press: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
     <h1 class="mb-4 text-2xl font-extrabold">Chat</h1>
@@ -123,8 +154,23 @@ new #[Title('Chat')] class extends Component
                         @endif
                     @endunless
 
+                    <div class="group relative max-w-[78%]"
+                         x-on:contextmenu.prevent="menu = {{ $message->id }}"
+                         x-on:touchstart.passive="press = setTimeout(() => menu = {{ $message->id }}, 450)"
+                         x-on:touchend="clearTimeout(press)" x-on:touchmove.passive="clearTimeout(press)">
+                    {{-- Reageren: lang drukken (telefoon), rechtsklik of het smiley-knopje (computer) --}}
+                    <div x-show="menu === {{ $message->id }}" x-cloak x-transition.opacity x-on:click.outside="menu = null"
+                         @class(['absolute bottom-full z-20 mb-1 flex gap-1 rounded-full border border-slate-700 bg-panel2 px-2 py-1 shadow-xl', 'right-0' => $isMine, 'left-0' => ! $isMine])>
+                        @foreach (ChatMessageReaction::EMOJIS as $emoji)
+                            <button type="button" wire:click="react({{ $message->id }}, @js($emoji))" x-on:click="menu = null"
+                                    class="flex h-10 w-10 items-center justify-center rounded-full text-2xl transition hover:bg-slate-700 active:scale-90"
+                                    aria-label="Reageer met {{ $emoji }}">{{ $emoji }}</button>
+                        @endforeach
+                    </div>
+                    <button type="button" x-on:click="menu = menu === {{ $message->id }} ? null : {{ $message->id }}" aria-label="Reageren"
+                            @class(['absolute top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-panel2 text-sm text-muted opacity-0 transition group-hover:opacity-100 [@media(pointer:fine)]:flex', '-left-9' => $isMine, '-right-9' => ! $isMine])>☺</button>
                     <div @class([
-                        'max-w-[78%] rounded-2xl px-3 py-2',
+                        'rounded-2xl px-3 py-2 select-none [-webkit-touch-callout:none]',
                         'rounded-br-md bg-blue text-white' => $isMine,
                         'rounded-bl-md bg-panel text-slate-100' => ! $isMine,
                     ])>
@@ -142,6 +188,20 @@ new #[Title('Chat')] class extends Component
                         <div @class(['mt-0.5 text-right text-[11px]', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
                             {{ $message->created_at->setTimezone(self::DISPLAY_TIMEZONE)->format('H:i') }}
                         </div>
+                    </div>
+                    @if ($message->reactions->isNotEmpty())
+                        <div @class(['-mt-1.5 flex flex-wrap gap-1', 'justify-end pr-2' => $isMine, 'pl-2' => ! $isMine])>
+                            @foreach ($this->reactionSummary($message) as $emoji => $reaction)
+                                <button type="button" wire:click="react({{ $message->id }}, @js($emoji))" title="{{ $reaction['names'] }}"
+                                        @class(['flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm', 'border-blue bg-blue/20' => $reaction['mine'], 'border-slate-700 bg-panel2' => ! $reaction['mine']])>
+                                    <span>{{ $emoji }}</span>
+                                    @if ($reaction['count'] > 1)
+                                        <span class="text-xs font-semibold text-slate-200">{{ $reaction['count'] }}</span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                     </div>
                 </div>
             </div>

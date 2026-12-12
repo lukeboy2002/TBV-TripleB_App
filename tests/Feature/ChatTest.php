@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Chat\ToggleChatReaction;
 use App\Events\ChatMessageSent;
+use App\Events\ChatReactionChanged;
 use App\Models\ChatMessage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -133,3 +135,43 @@ test('a chosen photo is shown as a preview before sending', function (string $fi
     'avif' => ['stoot.avif', 'Gekozen foto'],
     'heic' => ['stoot.heic', 'stoot.heic'],
 ]);
+
+test('a player can react to a message with an emoji, change it and take it back', function () {
+    Event::fake([ChatReactionChanged::class]);
+    $player = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for(User::factory()->player()->create())->create();
+    $chat = Livewire::actingAs($player)->test('pages::chat');
+
+    $chat->call('react', $message->id, '👍')->assertSee('👍');
+    expect($message->reactions()->sole()->only('user_id', 'emoji'))->toBe(['user_id' => $player->id, 'emoji' => '👍']);
+
+    $chat->call('react', $message->id, '😂');
+    expect($message->reactions()->sole()->emoji)->toBe('😂');
+
+    $chat->call('react', $message->id, '😂');
+    expect($message->reactions()->count())->toBe(0);
+
+    Event::assertDispatchedTimes(ChatReactionChanged::class, 3);
+});
+
+test('reactions of several people are counted per emoji', function () {
+    $message = ChatMessage::factory()->create();
+    $albert = User::factory()->player()->create(['username' => 'albert']);
+    $guus = User::factory()->player()->create(['username' => 'guus']);
+    app(ToggleChatReaction::class)($albert, $message, '❤️');
+    app(ToggleChatReaction::class)($guus, $message, '❤️');
+
+    Livewire::actingAs($albert)->test('pages::chat')
+        ->assertSeeHtml('title="Albert, Guus"');
+});
+
+test('only the offered emojis can be used', function () {
+    Event::fake([ChatReactionChanged::class]);
+    $message = ChatMessage::factory()->create();
+
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->call('react', $message->id, '💩')
+        ->assertHasErrors('emoji');
+
+    expect($message->reactions()->count())->toBe(0);
+});
