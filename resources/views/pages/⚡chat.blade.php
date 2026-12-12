@@ -6,7 +6,9 @@ use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageReaction;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -22,6 +24,12 @@ new #[Title('Chat')] class extends Component
 
     /** De tijdzone waarin de tijden van berichten getoond worden. */
     public const DISPLAY_TIMEZONE = 'Europe/Amsterdam';
+
+    /** Welke berichten je ziet: alle, alleen met ster of alleen foto's. */
+    public const FILTERS = ['all' => 'Alle berichten', 'starred' => 'Met ster', 'photos' => "Foto's"];
+
+    #[Locked]
+    public string $filter = 'all';
 
     public string $body = '';
 
@@ -55,11 +63,28 @@ new #[Title('Chat')] class extends Component
             ->with(['user.profile', 'reactions.user', 'replyTo.user'])
             ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
             ->withExists(['starredBy as starred_by_me' => fn ($query) => $query->whereKey(auth()->id())])
+            ->when($this->filter === 'starred', fn ($query) => $query->whereHas('starredBy', fn ($query) => $query->whereKey(auth()->id())))
+            ->when($this->filter === 'photos', fn ($query) => $query->whereNotNull('image_path')->whereNull('deleted_at'))
             ->latest('id')
             ->limit(self::MESSAGE_LIMIT)
             ->get()
             ->reverse()
             ->values();
+    }
+
+    public function showFilter(string $filter): void
+    {
+        $this->filter = array_key_exists($filter, self::FILTERS) ? $filter : 'all';
+        unset($this->messages);
+        $this->dispatch('chat-updated');
+    }
+
+    #[Computed]
+    public function clubPhotoUrl(): ?string
+    {
+        $disk = Storage::disk('tripleb');
+
+        return $disk->exists('assets/members.jpg') ? $disk->url('assets/members.jpg') : null;
     }
 
     public function send(SendChatMessage $sendChatMessage): void
@@ -190,7 +215,42 @@ new #[Title('Chat')] class extends Component
       x-data="{ viewer: null, menu: null, press: null, deleting: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
-    <h1 class="mb-4 text-2xl font-extrabold">Chat</h1>
+    <div class="relative mb-4" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
+        <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-controls="chat-menu"
+                class="flex items-center gap-3 text-left">
+            @if ($this->clubPhotoUrl)
+                <img src="{{ $this->clubPhotoUrl }}" alt="Clubfoto" class="h-11 w-11 shrink-0 rounded-full border border-slate-700 object-cover">
+            @else
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-panel2 font-black text-muted">B</span>
+            @endif
+            <span>
+                <span class="flex items-center gap-1 text-2xl font-extrabold leading-tight">
+                    Chat
+                    <svg viewBox="0 0 24 24" class="h-5 w-5 text-muted transition" x-bind:class="open && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="block text-xs font-semibold text-muted">{{ self::FILTERS[$filter] }}</span>
+            </span>
+        </button>
+
+        <div id="chat-menu" x-show="open" x-cloak x-transition.opacity x-on:click.outside="open = false"
+             class="absolute top-full left-0 z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-700 bg-panel shadow-2xl">
+            @foreach (self::FILTERS as $key => $label)
+                <button type="button" wire:click="showFilter('{{ $key }}')" x-on:click="open = false"
+                        @class(['flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-panel2', 'text-blue' => $filter === $key, 'text-slate-100' => $filter !== $key, 'border-t border-slate-700' => ! $loop->first])>
+                    <span class="w-5 text-center">{{ ['all' => '💬', 'starred' => '⭐', 'photos' => '🖼️'][$key] }}</span>
+                    <span class="flex-1">{{ $label }}</span>
+                    @if ($filter === $key) <span aria-hidden="true">✓</span> @endif
+                </button>
+            @endforeach
+        </div>
+    </div>
+
+    @if ($filter !== 'all')
+        <div class="mb-3 flex items-center justify-between rounded-2xl bg-panel px-4 py-2 text-sm">
+            <span class="text-muted">Je ziet alleen: <b class="text-slate-100">{{ self::FILTERS[$filter] }}</b></span>
+            <button type="button" wire:click="showFilter('all')" class="font-semibold text-blue">Alles tonen</button>
+        </div>
+    @endif
 
     @php($previous = null)
     <div class="space-y-1">
@@ -315,7 +375,9 @@ new #[Title('Chat')] class extends Component
 
             @php($previous = $message)
         @empty
-            <p class="rounded-2xl bg-panel p-5 text-center text-muted">Nog geen berichten. Zeg als eerste iets!</p>
+            <p class="rounded-2xl bg-panel p-5 text-center text-muted">
+                {{ match ($filter) { 'starred' => 'Je hebt nog geen berichten een ster gegeven.', 'photos' => "Er zijn nog geen foto's gestuurd.", default => 'Nog geen berichten. Zeg als eerste iets!' } }}
+            </p>
         @endforelse
     </div>
 

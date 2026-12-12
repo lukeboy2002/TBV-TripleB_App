@@ -313,3 +313,24 @@ test('a star is only visible to the person who gave it', function () {
 
     Livewire::actingAs($friend)->test('pages::chat')->assertDontSeeHtml('aria-label="Met ster"');
 });
+
+test('the chat can show only starred messages or only photos', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $starred = ChatMessage::factory()->for($friend)->create(['body' => 'Bewaren: zaal open om 19:00']);
+    $starred->starredBy()->attach($player->id);
+    ChatMessage::factory()->for($friend)->create(['body' => 'Fotootje', 'image_path' => 'chat-photos/stoot.jpg']);
+    ChatMessage::factory()->for($friend)->create(['body' => 'Gewoon een bericht']);
+
+    $chat = Livewire::actingAs($player)->test('pages::chat')
+        ->assertSee(['Bewaren', 'Fotootje', 'Gewoon een bericht']);
+
+    $chat->call('showFilter', 'starred')
+        ->assertSee('Bewaren')->assertDontSee('Fotootje')->assertDontSee('Gewoon een bericht');
+
+    $chat->call('showFilter', 'photos')
+        ->assertSee('Fotootje')->assertDontSee('Bewaren')->assertDontSee('Gewoon een bericht');
+
+    $chat->call('showFilter', 'all')
+        ->assertSee(['Bewaren', 'Fotootje', 'Gewoon een bericht']);
+});
