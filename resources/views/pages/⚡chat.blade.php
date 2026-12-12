@@ -237,9 +237,15 @@ new #[Title('Chat')] class extends Component
             @foreach (self::FILTERS as $key => $label)
                 <button type="button" wire:click="showFilter('{{ $key }}')" x-on:click="open = false"
                         @class(['flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-panel2', 'text-blue' => $filter === $key, 'text-slate-100' => $filter !== $key, 'border-t border-slate-700' => ! $loop->first])>
-                    <span class="w-5 text-center">{{ ['all' => '💬', 'starred' => '⭐', 'photos' => '🖼️'][$key] }}</span>
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{!! [
+                        'all' => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" stroke-linejoin="round"/>',
+                        'starred' => '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" stroke-linejoin="round"/>',
+                        'photos' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+                    ][$key] !!}</svg>
                     <span class="flex-1">{{ $label }}</span>
-                    @if ($filter === $key) <span aria-hidden="true">✓</span> @endif
+                    @if ($filter === $key)
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m5 12 5 5 9-10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    @endif
                 </button>
             @endforeach
         </div>
