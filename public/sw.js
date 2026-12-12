@@ -31,3 +31,36 @@ self.addEventListener('fetch', (event) => {
         fetch(event.request).catch(() => caches.match(OFFLINE_URL)),
     );
 });
+
+// Melding bij een nieuw chatbericht; tikken opent de chat.
+self.addEventListener('push', (event) => {
+    const data = event.data ? event.data.json() : {};
+
+    event.waitUntil(
+        self.registration.showNotification(data.title ?? 'TripleB', {
+            body: data.body,
+            icon: data.icon,
+            badge: data.badge,
+            tag: data.tag,
+            renotify: data.renotify,
+            data: data.data,
+        }),
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const url = event.notification.data?.url ?? '/chat';
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+            const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+
+            if (open) {
+                return open.navigate(url).then((client) => (client ?? open).focus());
+            }
+
+            return self.clients.openWindow(url);
+        }),
+    );
+});

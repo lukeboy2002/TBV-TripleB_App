@@ -6,7 +6,9 @@ use App\Actions\Photos\StorePhoto;
 use App\Events\ChatMessageSent;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Notifications\NewChatMessage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 
 class SendChatMessage
 {
@@ -17,6 +19,7 @@ class SendChatMessage
 
     /**
      * Plaatst een bericht (tekst, foto of allebei, eventueel als antwoord op een ander bericht) in de groepschat en stuurt het live naar iedereen die de chat open heeft.
+     * Wie meldingen aan heeft gezet, krijgt er ook een op zijn telefoon.
      */
     public function __invoke(User $user, ?string $body, ?UploadedFile $photo = null, ?ChatMessage $replyTo = null): ChatMessage
     {
@@ -30,6 +33,14 @@ class SendChatMessage
         ]);
 
         ChatMessageSent::dispatch($message->id, $user->id);
+
+        $recipients = User::query()
+            ->whereKeyNot($user->id)
+            ->whereHas('pushSubscriptions')
+            ->get()
+            ->filter(fn (User $recipient): bool => $recipient->canUseApp());
+
+        Notification::send($recipients, new NewChatMessage($message));
 
         return $message;
     }

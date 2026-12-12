@@ -1,14 +1,17 @@
 <?php
 
 use App\Actions\Chat\DeleteChatMessage;
+use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Events\ChatMessageDeleted;
 use App\Events\ChatMessageSent;
 use App\Events\ChatReactionChanged;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Notifications\NewChatMessage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -333,4 +336,47 @@ test('the chat can show only starred messages or only photos', function () {
 
     $chat->call('showFilter', 'all')
         ->assertSee(['Bewaren', 'Fotootje', 'Gewoon een bericht']);
+});
+
+test('a player can switch on notifications for this phone and switch them off again', function () {
+    $player = User::factory()->player()->create();
+    $subscription = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc123', 'keys' => ['p256dh' => 'publieke-sleutel', 'auth' => 'geheim']];
+    $chat = Livewire::actingAs($player)->test('pages::chat');
+
+    $chat->call('savePushSubscription', $subscription)->assertHasNoErrors();
+    expect($player->pushSubscriptions()->sole())
+        ->endpoint->toBe('https://fcm.googleapis.com/fcm/send/abc123')
+        ->public_key->toBe('publieke-sleutel')
+        ->auth_token->toBe('geheim');
+
+    $chat->call('removePushSubscription', 'https://fcm.googleapis.com/fcm/send/abc123');
+    expect($player->pushSubscriptions()->count())->toBe(0);
+});
+
+test('a notification subscription needs a secure address and keys', function () {
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->call('savePushSubscription', ['endpoint' => 'http://example.com/push', 'keys' => []])
+        ->assertHasErrors(['endpoint', 'keys.p256dh', 'keys.auth']);
+});
+
+test('a new message notifies the other players with notifications on, but not the writer', function () {
+    Notification::fake();
+    $writer = User::factory()->player()->create(['username' => 'albert']);
+    $friend = User::factory()->player()->create();
+    $withoutNotifications = User::factory()->player()->create();
+    foreach ([$writer, $friend] as $index => $user) {
+        $user->updatePushSubscription("https://push.example.com/{$index}", 'sleutel', 'geheim', 'aes128gcm');
+    }
+
+    $message = app(SendChatMessage::class)($writer, 'Vanavond om acht uur?');
+
+    Notification::assertSentTo($friend, NewChatMessage::class, function (NewChatMessage $notification) use ($friend, $message): bool {
+        $push = $notification->toWebPush($friend, $notification)->toArray();
+
+        return $notification->message->is($message)
+            && $push['title'] === 'Albert'
+            && $push['body'] === 'Vanavond om acht uur?'
+            && $push['data']['url'] === route('chat');
+    });
+    Notification::assertNotSentTo([$writer, $withoutNotifications], NewChatMessage::class);
 });
