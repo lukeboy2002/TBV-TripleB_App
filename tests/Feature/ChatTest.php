@@ -212,3 +212,13 @@ test('a quote of a photo without text says photo', function () {
 
     expect($original->excerpt())->toBe('Foto');
 });
+
+test('you cannot reply to your own message', function () {
+    $player = User::factory()->player()->create();
+    $own = ChatMessage::factory()->for($player)->create();
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->call('replyTo', $own->id)
+        ->assertSet('replyToId', null)
+        ->assertDontSeeHtml('wire:click="replyTo('.$own->id.')"');
+});

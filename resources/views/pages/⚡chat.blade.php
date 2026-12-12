@@ -111,7 +111,14 @@ new #[Title('Chat')] class extends Component
 
     public function replyTo(int $messageId): void
     {
-        $this->replyToId = ChatMessage::query()->findOrFail($messageId)->id;
+        $message = ChatMessage::query()->findOrFail($messageId);
+
+        // Je eigen bericht beantwoord je niet met een citaat.
+        if ($message->user_id === auth()->id()) {
+            return;
+        }
+
+        $this->replyToId = $message->id;
         unset($this->replyingTo);
     }
 
@@ -190,12 +197,15 @@ new #[Title('Chat')] class extends Component
                         @endforeach
                     </div>
                     {{-- Knopjes naast het bericht: beantwoorden met citaat en een emoji kiezen --}}
-                    <div @class(['absolute top-1/2 flex -translate-y-1/2 gap-1', 'right-full mr-1.5 flex-row-reverse' => $isMine, 'left-full ml-1.5' => ! $isMine])>
+                    <div @class(['absolute top-1/2 flex -translate-y-1/2 gap-1 opacity-0 transition group-hover:opacity-100', 'right-full mr-1.5 flex-row-reverse' => $isMine, 'left-full ml-1.5' => ! $isMine])
+                         x-bind:class="menu === {{ $message->id }} && 'opacity-100'">
+                        @unless ($isMine)
                         <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="$nextTick(() => document.getElementById('chat-body')?.focus())"
                                 class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
                                 aria-label="Beantwoorden" title="Beantwoorden">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 6 6v5" stroke-linecap="round"/></svg>
                         </button>
+                        @endunless
                         <button type="button" x-on:click.stop="menu = menu === {{ $message->id }} ? null : {{ $message->id }}"
                                 class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
                                 aria-label="Reageren met een emoji" title="Reageren met een emoji">
