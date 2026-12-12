@@ -47,6 +47,28 @@ class ChatMessage extends Model
     }
 
     /**
+     * Antwoorden op dit bericht (met een citaat ervan).
+     *
+     * @return HasMany<ChatMessage, $this>
+     */
+    public function replies(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class, 'reply_to_id');
+    }
+
+    /**
+     * Een bericht waarop al iemand heeft geantwoord, blijft staan: anders klopt het gesprek niet meer.
+     */
+    public function canBeDeleted(): bool
+    {
+        $hasReplies = array_key_exists('has_replies', $this->getAttributes())
+            ? (bool) $this->getAttribute('has_replies')
+            : $this->replies()->whereNull('deleted_at')->exists();
+
+        return ! $this->isDeleted() && ! $hasReplies;
+    }
+
+    /**
      * Korte weergave voor een citaat: de tekst, of "Foto" als er alleen een foto is.
      */
     public function excerpt(int $length = 80): string

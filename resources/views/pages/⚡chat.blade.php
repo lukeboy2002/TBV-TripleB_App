@@ -53,6 +53,7 @@ new #[Title('Chat')] class extends Component
     {
         return ChatMessage::query()
             ->with(['user.profile', 'reactions.user', 'replyTo.user'])
+            ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
             ->latest('id')
             ->limit(self::MESSAGE_LIMIT)
             ->get()
@@ -234,7 +235,7 @@ new #[Title('Chat')] class extends Component
                                 aria-label="Reageren met een emoji" title="Reageren met een emoji">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" stroke-linecap="round"/><path d="M9 9.5h.01M15 9.5h.01" stroke-linecap="round" stroke-width="3"/></svg>
                         </button>
-                        @if ($isMine)
+                        @if ($isMine && $message->canBeDeleted())
                             <button type="button" x-on:click="deleting = {{ $message->id }}; menu = null"
                                     class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-red-400 active:scale-90"
                                     aria-label="Verwijderen" title="Verwijderen">

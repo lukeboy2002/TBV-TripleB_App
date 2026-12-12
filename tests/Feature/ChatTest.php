@@ -262,11 +262,32 @@ test('you cannot delete someone else\'s message', function () {
 
 test('a quote of a deleted message says so, and deleted messages are not counted as unread', function () {
     $player = User::factory()->player()->create();
-    $friend = User::factory()->player()->create();
-    $original = ChatMessage::factory()->for($friend)->create(['body' => 'Geheim']);
-    ChatMessage::factory()->for($player)->create(['reply_to_id' => $original->id]);
-    app(DeleteChatMessage::class)($friend, $original);
+    $deleted = ChatMessage::factory()->for(User::factory()->player()->create())->create(['body' => null, 'deleted_at' => now()]);
 
-    expect($original->fresh()->excerpt())->toBe('Dit bericht is verwijderd')
+    expect($deleted->excerpt())->toBe('Dit bericht is verwijderd')
         ->and($player->unreadChatMessagesCount())->toBe(0);
+});
+
+test('a message that someone replied to can no longer be deleted', function () {
+    $player = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($player)->create(['body' => 'Wie komt er?']);
+    ChatMessage::factory()->for(User::factory()->player()->create())->create(['reply_to_id' => $message->id]);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->assertDontSeeHtml('deleting = '.$message->id)
+        ->call('deleteMessage', $message->id)
+        ->assertHasErrors('message');
+
+    expect($message->fresh()->isDeleted())->toBeFalse();
+});
+
+test('a message can be deleted again when the only reply to it was deleted', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($player)->create();
+    $reply = ChatMessage::factory()->for($friend)->create(['reply_to_id' => $message->id]);
+    app(DeleteChatMessage::class)($friend, $reply);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->assertSeeHtml('deleting = '.$message->id);
 });

@@ -8,11 +8,12 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class DeleteChatMessage
 {
     /**
-     * Alleen de schrijver mag zijn bericht verwijderen. Tekst, foto en reacties gaan weg;
+     * Alleen de schrijver mag zijn bericht verwijderen, en alleen zolang er nog niemand op heeft geantwoord. Tekst, foto en reacties gaan weg;
      * het bericht blijft staan als "Dit bericht is verwijderd", zodat antwoorden erop nog kloppen.
      */
     public function __invoke(User $user, ChatMessage $message): void
@@ -23,6 +24,10 @@ class DeleteChatMessage
 
         if ($message->isDeleted()) {
             return;
+        }
+
+        if (! $message->canBeDeleted()) {
+            throw ValidationException::withMessages(['message' => 'Op dit bericht is al geantwoord, dus het blijft staan.']);
         }
 
         $imagePath = $message->image_path;
