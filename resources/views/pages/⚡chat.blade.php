@@ -173,7 +173,7 @@ new #[Title('Chat')] class extends Component
 ?>
 
 <main class="px-4 pb-24"
-      x-data="{ viewer: null, menu: null, press: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
+      x-data="{ viewer: null, menu: null, press: null, deleting: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
     <h1 class="mb-4 text-2xl font-extrabold">Chat</h1>
@@ -235,7 +235,7 @@ new #[Title('Chat')] class extends Component
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" stroke-linecap="round"/><path d="M9 9.5h.01M15 9.5h.01" stroke-linecap="round" stroke-width="3"/></svg>
                         </button>
                         @if ($isMine)
-                            <button type="button" wire:click="deleteMessage({{ $message->id }})" wire:confirm="Dit bericht verwijderen voor iedereen?"
+                            <button type="button" x-on:click="deleting = {{ $message->id }}; menu = null"
                                     class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-red-400 active:scale-90"
                                     aria-label="Verwijderen" title="Verwijderen">
                                 <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -347,6 +347,26 @@ new #[Title('Chat')] class extends Component
         @error('body') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
         @error('photo') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
     </form>
+
+    {{-- Bevestigen voordat je een bericht verwijdert --}}
+    <div x-show="deleting" x-cloak x-transition.opacity x-on:keydown.escape.window="deleting = null"
+         class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+         role="dialog" aria-modal="true" aria-labelledby="delete-title">
+        <div x-on:click.outside="deleting = null" x-show="deleting" x-transition
+             class="w-full max-w-sm rounded-3xl border border-slate-700 bg-panel p-5 shadow-2xl">
+            <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+                <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h2 id="delete-title" class="text-center text-lg font-bold">Bericht verwijderen?</h2>
+            <p class="mt-1 text-center text-sm text-muted">Het bericht verdwijnt voor iedereen. In de chat staat dan "Dit bericht is verwijderd".</p>
+            <div class="mt-5 grid grid-cols-2 gap-3">
+                <button type="button" x-on:click="deleting = null"
+                        class="rounded-2xl bg-panel2 py-3 font-semibold text-slate-200 hover:bg-slate-700">Annuleren</button>
+                <button type="button" x-on:click="$wire.deleteMessage(deleting); deleting = null"
+                        class="rounded-2xl bg-red-500 py-3 font-semibold text-white hover:bg-red-600">Verwijderen</button>
+            </div>
+        </div>
+    </div>
 
     {{-- Foto groot bekijken --}}
     <div x-show="viewer" x-cloak x-transition.opacity x-on:click="viewer = null" x-on:keydown.escape.window="viewer = null"
