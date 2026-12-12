@@ -291,3 +291,25 @@ test('a message can be deleted again when the only reply to it was deleted', fun
     Livewire::actingAs($player)->test('pages::chat')
         ->assertSeeHtml('deleting = '.$message->id);
 });
+
+test('a player can star a message for themselves and take the star away again', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($friend)->create();
+    $chat = Livewire::actingAs($player)->test('pages::chat');
+
+    $chat->call('toggleStar', $message->id)->assertSeeHtml('aria-label="Met ster"');
+    expect($message->starredBy()->pluck('users.id')->all())->toBe([$player->id]);
+
+    $chat->call('toggleStar', $message->id)->assertDontSeeHtml('aria-label="Met ster"');
+    expect($message->starredBy()->count())->toBe(0);
+});
+
+test('a star is only visible to the person who gave it', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($friend)->create();
+    $message->starredBy()->attach($player->id);
+
+    Livewire::actingAs($friend)->test('pages::chat')->assertDontSeeHtml('aria-label="Met ster"');
+});

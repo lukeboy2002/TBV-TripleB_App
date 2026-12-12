@@ -54,6 +54,7 @@ new #[Title('Chat')] class extends Component
         return ChatMessage::query()
             ->with(['user.profile', 'reactions.user', 'replyTo.user'])
             ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
+            ->withExists(['starredBy as starred_by_me' => fn ($query) => $query->whereKey(auth()->id())])
             ->latest('id')
             ->limit(self::MESSAGE_LIMIT)
             ->get()
@@ -127,6 +128,18 @@ new #[Title('Chat')] class extends Component
         }
 
         $this->refreshReactions();
+    }
+
+    public function toggleStar(int $messageId): void
+    {
+        $message = ChatMessage::query()->findOrFail($messageId);
+
+        if ($message->isDeleted()) {
+            return;
+        }
+
+        $message->starredBy()->toggle(auth()->id());
+        unset($this->messages);
     }
 
     public function replyTo(int $messageId): void
@@ -204,7 +217,7 @@ new #[Title('Chat')] class extends Component
                     @endunless
 
                     @php($isDeleted = $message->isDeleted())
-                    <div class="group relative max-w-[70%]"
+                    <div class="group relative max-w-[62%]"
                          @unless ($isDeleted)
                          x-on:contextmenu.prevent="menu = {{ $message->id }}"
                          x-on:touchstart.passive="press = setTimeout(() => menu = {{ $message->id }}, 450)"
@@ -234,6 +247,11 @@ new #[Title('Chat')] class extends Component
                                 class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
                                 aria-label="Reageren met een emoji" title="Reageren met een emoji">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" stroke-linecap="round"/><path d="M9 9.5h.01M15 9.5h.01" stroke-linecap="round" stroke-width="3"/></svg>
+                        </button>
+                        <button type="button" wire:click="toggleStar({{ $message->id }})" x-on:click="menu = null"
+                                @class(['flex h-7 w-7 items-center justify-center rounded-full bg-panel2 transition active:scale-90', 'text-amber-400' => $message->starred_by_me, 'text-muted hover:text-slate-100' => ! $message->starred_by_me])
+                                aria-label="{{ $message->starred_by_me ? 'Ster weghalen' : 'Ster geven' }}" title="{{ $message->starred_by_me ? 'Ster weghalen' : 'Ster geven' }}">
+                            <svg viewBox="0 0 24 24" class="h-4 w-4" @if ($message->starred_by_me) fill="currentColor" @else fill="none" @endif stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" stroke-linejoin="round"/></svg>
                         </button>
                         @if ($isMine && $message->canBeDeleted())
                             <button type="button" x-on:click="deleting = {{ $message->id }}; menu = null"
@@ -274,6 +292,7 @@ new #[Title('Chat')] class extends Component
                             <p class="break-words whitespace-pre-line">{{ $message->body }}</p>
                         @endif
                         <div @class(['mt-0.5 text-right text-[11px]', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
+                            @if ($message->starred_by_me && ! $isDeleted)<span @class(['mr-0.5', 'text-amber-300' => $isMine, 'text-amber-400' => ! $isMine]) aria-label="Met ster">★</span>@endif
                             {{ $message->created_at->setTimezone(self::DISPLAY_TIMEZONE)->format('H:i') }}
                         </div>
                     </div>

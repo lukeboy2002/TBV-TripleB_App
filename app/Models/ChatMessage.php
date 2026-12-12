@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +22,7 @@ use Illuminate\Support\Str;
  * @property string|null $body
  * @property string|null $image_path
  * @property Carbon|null $deleted_at
+ * @property-read bool $starred_by_me
  */
 #[Fillable(['user_id', 'reply_to_id', 'body', 'image_path'])]
 class ChatMessage extends Model
@@ -44,6 +46,16 @@ class ChatMessage extends Model
     public function replyTo(): BelongsTo
     {
         return $this->belongsTo(ChatMessage::class, 'reply_to_id');
+    }
+
+    /**
+     * Wie dit bericht een ster heeft gegeven (ieder voor zichzelf).
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function starredBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'chat_message_stars')->withTimestamps();
     }
 
     /**
@@ -105,6 +117,7 @@ class ChatMessage extends Model
     {
         return [
             'deleted_at' => 'datetime',
+            'starred_by_me' => 'boolean',
         ];
     }
 }
