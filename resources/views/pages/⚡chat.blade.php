@@ -176,7 +176,7 @@ new #[Title('Chat')] class extends Component
                         @endif
                     @endunless
 
-                    <div class="group relative max-w-[78%]"
+                    <div class="group relative max-w-[70%]"
                          x-on:contextmenu.prevent="menu = {{ $message->id }}"
                          x-on:touchstart.passive="press = setTimeout(() => menu = {{ $message->id }}, 450)"
                          x-on:touchend="clearTimeout(press)" x-on:touchmove.passive="clearTimeout(press)">
@@ -190,7 +190,7 @@ new #[Title('Chat')] class extends Component
                         @endforeach
                     </div>
                     {{-- Knopjes naast het bericht: beantwoorden met citaat en een emoji kiezen --}}
-                    <div @class(['absolute top-1/2 flex -translate-y-1/2 flex-col gap-1', '-left-9' => $isMine, '-right-9' => ! $isMine])>
+                    <div @class(['absolute top-1/2 flex -translate-y-1/2 gap-1', 'right-full mr-1.5 flex-row-reverse' => $isMine, 'left-full ml-1.5' => ! $isMine])>
                         <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="$nextTick(() => document.getElementById('chat-body')?.focus())"
                                 class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
                                 aria-label="Beantwoorden" title="Beantwoorden">
