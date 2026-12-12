@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Actions\Chat;
+
+use App\Events\ChatMessageDeleted;
+use App\Models\ChatMessage;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class DeleteChatMessage
+{
+    /**
+     * Alleen de schrijver mag zijn bericht verwijderen. Tekst, foto en reacties gaan weg;
+     * het bericht blijft staan als "Dit bericht is verwijderd", zodat antwoorden erop nog kloppen.
+     */
+    public function __invoke(User $user, ChatMessage $message): void
+    {
+        if ($message->user_id !== $user->id) {
+            throw new AuthorizationException('Je kunt alleen je eigen berichten verwijderen.');
+        }
+
+        if ($message->isDeleted()) {
+            return;
+        }
+
+        $imagePath = $message->image_path;
+
+        DB::transaction(function () use ($message): void {
+            $message->reactions()->delete();
+            $message->forceFill(['body' => null, 'image_path' => null, 'deleted_at' => now()])->save();
+        });
+
+        if ($imagePath !== null) {
+            Storage::disk('tripleb')->delete($imagePath);
+        }
+
+        ChatMessageDeleted::dispatch($message->id);
+    }
+}

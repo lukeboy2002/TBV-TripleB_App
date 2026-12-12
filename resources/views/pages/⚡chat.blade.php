@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Chat\DeleteChatMessage;
 use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
@@ -81,6 +82,7 @@ new #[Title('Chat')] class extends Component
     }
 
     #[On('echo-private:chat,ChatReactionChanged')]
+    #[On('echo-private:chat,ChatMessageDeleted')]
     public function refreshReactions(): void
     {
         unset($this->messages);
@@ -88,7 +90,13 @@ new #[Title('Chat')] class extends Component
 
     public function react(int $messageId, string $emoji, ToggleChatReaction $toggleChatReaction): void
     {
-        $toggleChatReaction(auth()->user(), ChatMessage::query()->findOrFail($messageId), $emoji);
+        $message = ChatMessage::query()->findOrFail($messageId);
+
+        if ($message->isDeleted()) {
+            return;
+        }
+
+        $toggleChatReaction(auth()->user(), $message, $emoji);
 
         $this->refreshReactions();
     }
@@ -109,12 +117,23 @@ new #[Title('Chat')] class extends Component
             ]);
     }
 
+    public function deleteMessage(int $messageId, DeleteChatMessage $deleteChatMessage): void
+    {
+        $deleteChatMessage(auth()->user(), ChatMessage::query()->findOrFail($messageId));
+
+        if ($this->replyToId === $messageId) {
+            $this->cancelReply();
+        }
+
+        $this->refreshReactions();
+    }
+
     public function replyTo(int $messageId): void
     {
         $message = ChatMessage::query()->findOrFail($messageId);
 
-        // Je eigen bericht beantwoord je niet met een citaat.
-        if ($message->user_id === auth()->id()) {
+        // Je eigen bericht en een verwijderd bericht beantwoord je niet met een citaat.
+        if ($message->user_id === auth()->id() || $message->isDeleted()) {
             return;
         }
 
@@ -183,10 +202,14 @@ new #[Title('Chat')] class extends Component
                         @endif
                     @endunless
 
+                    @php($isDeleted = $message->isDeleted())
                     <div class="group relative max-w-[70%]"
+                         @unless ($isDeleted)
                          x-on:contextmenu.prevent="menu = {{ $message->id }}"
                          x-on:touchstart.passive="press = setTimeout(() => menu = {{ $message->id }}, 450)"
-                         x-on:touchend="clearTimeout(press)" x-on:touchmove.passive="clearTimeout(press)">
+                         x-on:touchend="clearTimeout(press)" x-on:touchmove.passive="clearTimeout(press)"
+                         @endunless>
+                    @unless ($isDeleted)
                     {{-- Reageren: lang drukken (telefoon), rechtsklik of het smiley-knopje (computer) --}}
                     <div x-show="menu === {{ $message->id }}" x-cloak x-transition.opacity x-on:click.outside="menu = null"
                          @class(['absolute bottom-full z-20 mb-1 flex w-max items-center gap-1 rounded-full border border-slate-700 bg-panel2 px-2 py-1 shadow-xl', 'right-0' => $isMine, 'left-0' => ! $isMine])>
@@ -211,7 +234,15 @@ new #[Title('Chat')] class extends Component
                                 aria-label="Reageren met een emoji" title="Reageren met een emoji">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" stroke-linecap="round"/><path d="M9 9.5h.01M15 9.5h.01" stroke-linecap="round" stroke-width="3"/></svg>
                         </button>
+                        @if ($isMine)
+                            <button type="button" wire:click="deleteMessage({{ $message->id }})" wire:confirm="Dit bericht verwijderen voor iedereen?"
+                                    class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-red-400 active:scale-90"
+                                    aria-label="Verwijderen" title="Verwijderen">
+                                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        @endif
                     </div>
+                    @endunless
                     <div @class([
                         'rounded-2xl px-3 py-2 select-none [-webkit-touch-callout:none]',
                         'rounded-br-md bg-blue text-white' => $isMine,
@@ -220,7 +251,13 @@ new #[Title('Chat')] class extends Component
                         @if ($startsRun && ! $isMine)
                             <div class="text-xs font-bold text-blue">{{ $message->user->displayName() }}</div>
                         @endif
-                        @if ($message->replyTo)
+                        @if ($isDeleted)
+                            <p @class(['flex items-center gap-1.5 italic', 'text-white/80' => $isMine, 'text-muted' => ! $isMine])>
+                                <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+                                {{ $isMine ? 'Je hebt dit bericht verwijderd' : 'Dit bericht is verwijderd' }}
+                            </p>
+                        @endif
+                        @if ($message->replyTo && ! $isDeleted)
                             <button type="button" x-on:click="document.getElementById('message-{{ $message->reply_to_id }}')?.scrollIntoView({ behavior: 'smooth', block: 'center' })"
                                     @class(['mt-1 mb-1 block w-full rounded-lg border-l-4 px-2 py-1 text-left text-sm', 'border-white/70 bg-white/15' => $isMine, 'border-blue bg-ink/40' => ! $isMine])>
                                 <span @class(['block text-xs font-bold', 'text-white' => $isMine, 'text-blue' => ! $isMine])>{{ $message->replyTo->user->displayName() }}</span>

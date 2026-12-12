@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Chat\DeleteChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
+use App\Events\ChatMessageDeleted;
 use App\Events\ChatMessageSent;
 use App\Events\ChatReactionChanged;
 use App\Models\ChatMessage;
@@ -221,4 +223,50 @@ test('you cannot reply to your own message', function () {
         ->call('replyTo', $own->id)
         ->assertSet('replyToId', null)
         ->assertDontSeeHtml('wire:click="replyTo('.$own->id.')"');
+});
+
+test('the writer can delete a message, which then shows that it was deleted', function () {
+    Storage::fake('tripleb');
+    Event::fake([ChatMessageDeleted::class]);
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    Storage::disk('tripleb')->put('chat-photos/stoot.jpg', 'foto');
+    $message = ChatMessage::factory()->for($player)->create(['body' => 'Oeps, verkeerde groep', 'image_path' => 'chat-photos/stoot.jpg']);
+    app(ToggleChatReaction::class)($friend, $message, '😂');
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->call('deleteMessage', $message->id)
+        ->assertSee('Je hebt dit bericht verwijderd')
+        ->assertDontSee('Oeps, verkeerde groep');
+
+    $message->refresh();
+    expect($message->isDeleted())->toBeTrue()
+        ->and($message->body)->toBeNull()
+        ->and($message->image_path)->toBeNull()
+        ->and($message->reactions()->count())->toBe(0);
+    Storage::disk('tripleb')->assertMissing('chat-photos/stoot.jpg');
+    Event::assertDispatched(ChatMessageDeleted::class, fn (ChatMessageDeleted $event) => $event->messageId === $message->id);
+
+    Livewire::actingAs($friend)->test('pages::chat')->assertSee('Dit bericht is verwijderd');
+});
+
+test('you cannot delete someone else\'s message', function () {
+    $message = ChatMessage::factory()->create(['body' => 'Van een ander']);
+
+    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
+        ->call('deleteMessage', $message->id)
+        ->assertForbidden();
+
+    expect($message->fresh()->isDeleted())->toBeFalse();
+});
+
+test('a quote of a deleted message says so, and deleted messages are not counted as unread', function () {
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $original = ChatMessage::factory()->for($friend)->create(['body' => 'Geheim']);
+    ChatMessage::factory()->for($player)->create(['reply_to_id' => $original->id]);
+    app(DeleteChatMessage::class)($friend, $original);
+
+    expect($original->fresh()->excerpt())->toBe('Dit bericht is verwijderd')
+        ->and($player->unreadChatMessagesCount())->toBe(0);
 });

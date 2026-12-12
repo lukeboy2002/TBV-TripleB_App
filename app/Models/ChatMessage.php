@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
  * @property int|null $reply_to_id
  * @property string|null $body
  * @property string|null $image_path
+ * @property Carbon|null $deleted_at
  */
 #[Fillable(['user_id', 'reply_to_id', 'body', 'image_path'])]
 class ChatMessage extends Model
@@ -49,7 +51,11 @@ class ChatMessage extends Model
      */
     public function excerpt(int $length = 80): string
     {
-        return $this->body !== null ? Str::limit(Str::squish($this->body), $length) : 'Foto';
+        return match (true) {
+            $this->isDeleted() => 'Dit bericht is verwijderd',
+            $this->body !== null => Str::limit(Str::squish($this->body), $length),
+            default => 'Foto',
+        };
     }
 
     /**
@@ -60,8 +66,23 @@ class ChatMessage extends Model
         return $this->hasMany(ChatMessageReaction::class);
     }
 
+    public function isDeleted(): bool
+    {
+        return $this->deleted_at !== null;
+    }
+
     public function imageUrl(): ?string
     {
         return $this->image_path ? Storage::disk('tripleb')->url($this->image_path) : null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'deleted_at' => 'datetime',
+        ];
     }
 }

@@ -185,6 +185,7 @@ class User extends Authenticatable implements HasPasskeys
 
         return ChatMessage::query()
             ->where('user_id', '!=', $this->id)
+            ->whereNull('deleted_at')
             ->when($readId, fn (Builder $query, int $readId) => $query->where('id', '>', $readId))
             ->count();
     }
