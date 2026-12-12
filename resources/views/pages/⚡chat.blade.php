@@ -182,14 +182,14 @@ new #[Title('Chat')] class extends Component
                          x-on:touchend="clearTimeout(press)" x-on:touchmove.passive="clearTimeout(press)">
                     {{-- Reageren: lang drukken (telefoon), rechtsklik of het smiley-knopje (computer) --}}
                     <div x-show="menu === {{ $message->id }}" x-cloak x-transition.opacity x-on:click.outside="menu = null"
-                         @class(['absolute bottom-full z-20 mb-1 flex gap-1 rounded-full border border-slate-700 bg-panel2 px-2 py-1 shadow-xl', 'right-0' => $isMine, 'left-0' => ! $isMine])>
+                         @class(['absolute bottom-full z-20 mb-1 flex w-max items-center gap-1 rounded-full border border-slate-700 bg-panel2 px-2 py-1 shadow-xl', 'right-0' => $isMine, 'left-0' => ! $isMine])>
                         @foreach (ChatMessageReaction::EMOJIS as $emoji)
                             <button type="button" wire:click="react({{ $message->id }}, @js($emoji))" x-on:click="menu = null"
-                                    class="flex h-10 w-10 items-center justify-center rounded-full text-2xl transition hover:bg-slate-700 active:scale-90"
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl transition hover:bg-slate-700 active:scale-90"
                                     aria-label="Reageer met {{ $emoji }}">{{ $emoji }}</button>
                         @endforeach
                         <button type="button" wire:click="replyTo({{ $message->id }})" x-on:click="menu = null; $nextTick(() => document.getElementById('chat-body')?.focus())"
-                                class="flex h-10 w-10 items-center justify-center rounded-full text-slate-200 transition hover:bg-slate-700 active:scale-90"
+                                class="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-l border-slate-600 text-slate-200 transition hover:bg-slate-700 active:scale-90"
                                 aria-label="Beantwoorden" title="Beantwoorden">
                             <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 6 6v5" stroke-linecap="round"/></svg>
                         </button>
