@@ -22,11 +22,16 @@ use Illuminate\Support\Str;
  * @property string|null $body
  * @property string|null $image_path
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $edited_at
+ * @property Carbon $created_at
  * @property-read bool $starred_by_me
  */
 #[Fillable(['user_id', 'reply_to_id', 'body', 'image_path'])]
 class ChatMessage extends Model
 {
+    /** Zo lang na het versturen kun je een bericht nog bewerken of verwijderen. */
+    public const CHANGE_WINDOW_MINUTES = 15;
+
     /** @use HasFactory<ChatMessageFactory> */
     use HasFactory;
 
@@ -69,15 +74,35 @@ class ChatMessage extends Model
     }
 
     /**
+     * Bewerken en verwijderen kan alleen kort na het versturen.
+     */
+    public function isWithinChangeWindow(): bool
+    {
+        return $this->created_at->greaterThan(now()->subMinutes(self::CHANGE_WINDOW_MINUTES));
+    }
+
+    /**
      * Een bericht waarop al iemand heeft geantwoord, blijft staan: anders klopt het gesprek niet meer.
      */
     public function canBeDeleted(): bool
     {
+        if ($this->isDeleted() || ! $this->isWithinChangeWindow()) {
+            return false;
+        }
+
         $hasReplies = array_key_exists('has_replies', $this->getAttributes())
             ? (bool) $this->getAttribute('has_replies')
             : $this->replies()->whereNull('deleted_at')->exists();
 
-        return ! $this->isDeleted() && ! $hasReplies;
+        return ! $hasReplies;
+    }
+
+    /**
+     * Alleen de tekst van een bericht is te bewerken.
+     */
+    public function canBeEdited(): bool
+    {
+        return ! $this->isDeleted() && $this->body !== null && $this->isWithinChangeWindow();
     }
 
     /**
@@ -117,6 +142,7 @@ class ChatMessage extends Model
     {
         return [
             'deleted_at' => 'datetime',
+            'edited_at' => 'datetime',
             'starred_by_me' => 'boolean',
         ];
     }

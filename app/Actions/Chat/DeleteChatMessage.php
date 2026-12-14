@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 class DeleteChatMessage
 {
     /**
-     * Alleen de schrijver mag zijn bericht verwijderen, en alleen zolang er nog niemand op heeft geantwoord. Tekst, foto en reacties gaan weg;
+     * Alleen de schrijver mag zijn bericht verwijderen, binnen 15 minuten en alleen zolang er nog niemand op heeft geantwoord. Tekst, foto en reacties gaan weg;
      * het bericht blijft staan als "Dit bericht is verwijderd", zodat antwoorden erop nog kloppen.
      */
     public function __invoke(User $user, ChatMessage $message): void
@@ -24,6 +24,10 @@ class DeleteChatMessage
 
         if ($message->isDeleted()) {
             return;
+        }
+
+        if (! $message->isWithinChangeWindow()) {
+            throw ValidationException::withMessages(['message' => 'Dit bericht is ouder dan '.ChatMessage::CHANGE_WINDOW_MINUTES.' minuten en kan niet meer verwijderd worden.']);
         }
 
         if (! $message->canBeDeleted()) {

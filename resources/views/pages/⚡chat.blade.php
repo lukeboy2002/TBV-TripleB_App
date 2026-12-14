@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Chat\DeleteChatMessage;
+use App\Actions\Chat\EditChatMessage;
 use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
@@ -45,6 +46,9 @@ new #[Title('Chat')] class extends Component
 
     /** Het bericht waarop je antwoordt (citaat boven je bericht). */
     public ?int $replyToId = null;
+
+    /** Het eigen bericht dat je nu aan het bewerken bent. */
+    public ?int $editingId = null;
 
     public function mount(): void
     {
@@ -118,9 +122,23 @@ new #[Title('Chat')] class extends Component
         return $disk->exists('assets/members.jpg') ? $disk->url('assets/members.jpg') : null;
     }
 
-    public function send(SendChatMessage $sendChatMessage): void
+    public function send(SendChatMessage $sendChatMessage, EditChatMessage $editChatMessage): void
     {
         $this->body = trim($this->body);
+
+        if ($this->editingId !== null) {
+            $this->validate(['body' => ['required', 'string', 'max:1000']], [
+                'body.required' => 'Een bericht kan niet leeg zijn. Wil je het weg? Verwijder het dan.',
+                'body.max' => 'Je bericht is te lang (max. 1000 tekens).',
+            ]);
+
+            $editChatMessage(auth()->user(), ChatMessage::query()->findOrFail($this->editingId), $this->body);
+
+            $this->cancelEditing();
+            $this->refreshReactions();
+
+            return;
+        }
 
         $this->validate([
             'body' => ['nullable', 'required_without:photo', 'string', 'max:1000'],
@@ -162,6 +180,7 @@ new #[Title('Chat')] class extends Component
 
     #[On('echo-private:chat,ChatReactionChanged')]
     #[On('echo-private:chat,ChatMessageDeleted')]
+    #[On('echo-private:chat,ChatMessageEdited')]
     public function refreshReactions(): void
     {
         unset($this->messages);
@@ -204,6 +223,10 @@ new #[Title('Chat')] class extends Component
             $this->cancelReply();
         }
 
+        if ($this->editingId === $messageId) {
+            $this->cancelEditing();
+        }
+
         $this->refreshReactions();
     }
 
@@ -228,8 +251,32 @@ new #[Title('Chat')] class extends Component
             return;
         }
 
+        if ($this->editingId !== null) {
+            $this->cancelEditing();
+        }
+
         $this->replyToId = $message->id;
         unset($this->replyingTo);
+    }
+
+    public function startEditing(int $messageId): void
+    {
+        $message = ChatMessage::query()->findOrFail($messageId);
+
+        if ($message->user_id !== auth()->id() || ! $message->canBeEdited()) {
+            return;
+        }
+
+        $this->cancelReply();
+        $this->reset('photo');
+        $this->resetErrorBag();
+        $this->editingId = $message->id;
+        $this->body = (string) $message->body;
+    }
+
+    public function cancelEditing(): void
+    {
+        $this->reset('editingId', 'body');
     }
 
     public function cancelReply(): void
@@ -396,6 +443,13 @@ new #[Title('Chat')] class extends Component
                                 aria-label="{{ $message->starred_by_me ? 'Ster weghalen' : 'Ster geven' }}" title="{{ $message->starred_by_me ? 'Ster weghalen' : 'Ster geven' }}">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" @if ($message->starred_by_me) fill="currentColor" @else fill="none" @endif stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" stroke-linejoin="round"/></svg>
                         </button>
+                        @if ($isMine && $message->canBeEdited())
+                            <button type="button" wire:click="startEditing({{ $message->id }})" x-on:click="menu = null; $nextTick(() => document.getElementById('chat-body')?.focus())"
+                                    class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-slate-100 active:scale-90"
+                                    aria-label="Bewerken" title="Bewerken">
+                                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" stroke-linejoin="round"/><path d="m13.5 6.5 4 4"/></svg>
+                            </button>
+                        @endif
                         @if ($isMine && $message->canBeDeleted())
                             <button type="button" x-on:click="deleting = {{ $message->id }}; menu = null"
                                     class="flex h-7 w-7 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-red-400 active:scale-90"
@@ -436,6 +490,7 @@ new #[Title('Chat')] class extends Component
                         @endif
                         <div @class(['mt-0.5 text-right text-[11px]', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
                             @if ($message->starred_by_me && ! $isDeleted)<span @class(['mr-0.5', 'text-amber-300' => $isMine, 'text-amber-400' => ! $isMine]) aria-label="Met ster">★</span>@endif
+                            @if ($message->edited_at && ! $isDeleted)<span class="mr-0.5 italic">bewerkt</span>@endif
                             {{ $message->created_at->setTimezone(self::DISPLAY_TIMEZONE)->format('H:i') }}
                         </div>
                     </div>
@@ -466,6 +521,12 @@ new #[Title('Chat')] class extends Component
 
     <form wire:submit="send"
           class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink px-4 py-3">
+        @if ($editingId)
+            <div class="mb-2 flex items-center gap-2 rounded-xl border-l-4 border-amber-400 bg-panel px-3 py-2">
+                <div class="flex-1 text-xs font-bold text-amber-400">Bericht bewerken</div>
+                <button type="button" wire:click="cancelEditing" aria-label="Niet meer bewerken" class="text-muted hover:text-slate-200">✕</button>
+            </div>
+        @endif
         @if ($replying = $this->replyingTo)
             <div class="mb-2 flex items-start gap-2 rounded-xl border-l-4 border-blue bg-panel px-3 py-2">
                 <div class="min-w-0 flex-1 text-sm">
@@ -492,7 +553,7 @@ new #[Title('Chat')] class extends Component
         <div wire:loading.flex wire:target="photo" class="mb-2 items-center gap-2 text-sm text-muted">Foto laden…</div>
 
         <div class="flex items-end gap-2">
-            <label class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700" title="Foto toevoegen">
+            <label @class(['flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700', 'hidden' => $editingId]) title="Foto toevoegen">
                 <span class="sr-only">Foto toevoegen</span>
                 <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>
@@ -511,6 +572,7 @@ new #[Title('Chat')] class extends Component
 
         @error('body') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
         @error('photo') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
+        @error('message') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
     </form>
 
     {{-- Bevestigen voordat je een bericht verwijdert --}}

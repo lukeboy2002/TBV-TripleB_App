@@ -1,18 +1,22 @@
 <?php
 
 use App\Actions\Chat\DeleteChatMessage;
+use App\Actions\Chat\EditChatMessage;
 use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Events\ChatMessageDeleted;
+use App\Events\ChatMessageEdited;
 use App\Events\ChatMessageSent;
 use App\Events\ChatReactionChanged;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Notifications\NewChatMessage;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 test('a player can send a message to the group chat', function () {
@@ -415,4 +419,49 @@ test('there is no button for older messages when everything is shown', function 
 
     Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
         ->assertDontSee('Eerdere berichten laden');
+});
+
+test('the writer can edit the text of a message, which then shows it was edited', function () {
+    Event::fake([ChatMessageEdited::class]);
+    $player = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($player)->create(['body' => 'Vanavond om zeven uur']);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->call('startEditing', $message->id)
+        ->assertSet('body', 'Vanavond om zeven uur')
+        ->assertSee('Bericht bewerken')
+        ->set('body', 'Vanavond om acht uur')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('editingId', null)
+        ->assertSee('Vanavond om acht uur')
+        ->assertSee('bewerkt');
+
+    expect(ChatMessage::query()->count())->toBe(1)
+        ->and($message->fresh()->edited_at)->not->toBeNull();
+    Event::assertDispatched(ChatMessageEdited::class, fn (ChatMessageEdited $event) => $event->messageId === $message->id);
+});
+
+test('you cannot edit someone else\'s message', function () {
+    $message = ChatMessage::factory()->create(['body' => 'Van een ander']);
+
+    expect(fn () => app(EditChatMessage::class)(User::factory()->player()->create(), $message, 'Gehackt'))
+        ->toThrow(AuthorizationException::class);
+    expect($message->fresh()->body)->toBe('Van een ander');
+});
+
+test('after 15 minutes a message can no longer be edited or deleted', function () {
+    $player = User::factory()->player()->create();
+    $message = ChatMessage::factory()->for($player)->create(['body' => 'Oud bericht', 'created_at' => now()->subMinutes(16)]);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->assertDontSeeHtml('startEditing('.$message->id.')')
+        ->assertDontSeeHtml('deleting = '.$message->id)
+        ->call('deleteMessage', $message->id)
+        ->assertHasErrors('message');
+
+    expect(fn () => app(EditChatMessage::class)($player, $message, 'Nieuw'))->toThrow(ValidationException::class);
+    expect($message->fresh())
+        ->body->toBe('Oud bericht')
+        ->isDeleted()->toBeFalse();
 });
