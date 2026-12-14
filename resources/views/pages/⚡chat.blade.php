@@ -325,7 +325,7 @@ new #[Title('Chat')] class extends Component
 };
 ?>
 
-<main class="px-4 pb-24"
+<main class="px-4 pb-28"
       x-data="{ viewer: null, menu: null, press: null, deleting: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
@@ -611,6 +611,7 @@ new #[Title('Chat')] class extends Component
             </button>
         </div>
 
+        <p class="mt-1.5 text-center text-xs text-muted">Typ <b class="text-slate-300">@</b> om iemand te noemen · houd een bericht ingedrukt om te reageren</p>
         @error('body') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
         @error('photo') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
         @error('message') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
