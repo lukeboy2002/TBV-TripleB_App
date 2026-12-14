@@ -6,10 +6,12 @@ use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageReaction;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -112,6 +114,19 @@ new #[Title('Chat')] class extends Component
         $this->messageLimit = self::MESSAGE_LIMIT;
         unset($this->messages, $this->hasOlderMessages);
         $this->dispatch('chat-updated');
+    }
+
+    /**
+     * Wie je met @naam kunt noemen: gebruikersnaam (kleine letters) => naam zoals getoond.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function people(): array
+    {
+        return User::query()->appUsers()->orderBy('username')->get()
+            ->mapWithKeys(fn (User $user): array => [Str::lower($user->username) => $user->displayName()])
+            ->all();
     }
 
     #[Computed]
@@ -486,7 +501,7 @@ new #[Title('Chat')] class extends Component
                             </button>
                         @endif
                         @if ($message->body !== null)
-                            <p class="break-words whitespace-pre-line">{{ $message->body }}</p>
+                            <p class="break-words whitespace-pre-line">{{ $message->bodyHtml($this->people, auth()->user()->username) }}</p>
                         @endif
                         <div @class(['mt-0.5 text-right text-[11px]', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
                             @if ($message->starred_by_me && ! $isDeleted)<span @class(['mr-0.5', 'text-amber-300' => $isMine, 'text-amber-400' => ! $isMine]) aria-label="Met ster">★</span>@endif
@@ -520,6 +535,20 @@ new #[Title('Chat')] class extends Component
     </div>
 
     <form wire:submit="send"
+          x-data="{
+              people: @js(collect($this->people)->except(Str::lower(auth()->user()->username))->map(fn ($name, $username) => ['username' => $username, 'name' => $name])->values()),
+              query: null,
+              matches() { return this.query === null ? [] : this.people.filter((person) => person.username.startsWith(this.query.toLowerCase()) || person.name.toLowerCase().startsWith(this.query.toLowerCase())).slice(0, 6) },
+              check(field) { const typed = field.value.slice(0, field.selectionStart).match(/(?:^|\s)@([\w-]*)$/); this.query = typed ? typed[1] : null },
+              pick(person, field) {
+                  const before = field.value.slice(0, field.selectionStart).replace(/@([\w-]*)$/, '@' + person.username + ' ');
+                  field.value = before + field.value.slice(field.selectionStart);
+                  field.dispatchEvent(new Event('input'));
+                  this.query = null;
+                  field.focus();
+                  field.setSelectionRange(before.length, before.length);
+              },
+          }"
           class="fixed bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-700 bg-ink px-4 py-3">
         @if ($editingId)
             <div class="mb-2 flex items-center gap-2 rounded-xl border-l-4 border-amber-400 bg-panel px-3 py-2">
@@ -552,6 +581,17 @@ new #[Title('Chat')] class extends Component
         @endif
         <div wire:loading.flex wire:target="photo" class="mb-2 items-center gap-2 text-sm text-muted">Foto laden…</div>
 
+        {{-- @naam: kies wie je wilt noemen --}}
+        <div x-show="matches().length" x-cloak class="absolute right-4 bottom-full left-4 mb-2 overflow-hidden rounded-2xl border border-slate-700 bg-panel shadow-2xl" role="listbox" aria-label="Iemand noemen">
+            <template x-for="person in matches()" x-bind:key="person.username">
+                <button type="button" x-on:mousedown.prevent x-on:click="pick(person, $refs.body)" role="option"
+                        class="flex w-full items-center gap-2 border-t border-slate-700 px-4 py-2.5 text-left first:border-t-0 hover:bg-panel2">
+                    <span class="font-semibold text-slate-100" x-text="person.name"></span>
+                    <span class="text-sm text-muted" x-text="'@' + person.username"></span>
+                </button>
+            </template>
+        </div>
+
         <div class="flex items-end gap-2">
             <label @class(['flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700', 'hidden' => $editingId]) title="Foto toevoegen">
                 <span class="sr-only">Foto toevoegen</span>
@@ -561,8 +601,9 @@ new #[Title('Chat')] class extends Component
                 <input type="file" wire:model="photo" accept="image/*" class="sr-only">
             </label>
             <label for="chat-body" class="sr-only">Bericht</label>
-            <textarea id="chat-body" wire:model="body" rows="1" maxlength="1000" placeholder="Typ een bericht"
-                      x-on:keydown.enter="if (! $event.shiftKey && window.matchMedia('(pointer: fine)').matches) { $event.preventDefault(); $wire.send() }"
+            <textarea id="chat-body" x-ref="body" wire:model="body" rows="1" maxlength="1000" placeholder="Typ een bericht"
+                      x-on:input="check($el)" x-on:click="check($el)" x-on:keydown.escape="query = null"
+                      x-on:keydown.enter="if (matches().length) { $event.preventDefault(); pick(matches()[0], $el) } else if (! $event.shiftKey && window.matchMedia('(pointer: fine)').matches) { $event.preventDefault(); $wire.send() }"
                       class="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-700 bg-panel px-4 py-2.5 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none"></textarea>
             <button type="submit" aria-label="Versturen" wire:loading.attr="disabled" wire:target="send,photo"
                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-white active:scale-95 disabled:opacity-60">

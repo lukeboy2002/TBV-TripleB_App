@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
@@ -71,6 +72,47 @@ class ChatMessage extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(ChatMessage::class, 'reply_to_id');
+    }
+
+    /** Een @naam in een bericht: @ gevolgd door een gebruikersnaam (letters, cijfers, - en _). */
+    public const MENTION_PATTERN = '/(?<![\\w@])@([A-Za-z0-9_-]+)/';
+
+    /**
+     * De gebruikersnamen die met @naam in het bericht genoemd worden, in kleine letters.
+     *
+     * @return list<string>
+     */
+    public function mentionedUsernames(): array
+    {
+        if ($this->body === null || $this->isDeleted()) {
+            return [];
+        }
+
+        preg_match_all(self::MENTION_PATTERN, $this->body, $matches);
+
+        return array_values(array_unique(array_map(Str::lower(...), $matches[1])));
+    }
+
+    /**
+     * De tekst als veilige HTML, met elke @naam van een bestaande speler vet gemaakt. Wie jij bent, valt extra op.
+     *
+     * @param  array<string, string>  $people  gebruikersnaam (kleine letters) => naam zoals getoond
+     */
+    public function bodyHtml(array $people, ?string $myUsername = null): HtmlString
+    {
+        $html = preg_replace_callback(self::MENTION_PATTERN, function (array $match) use ($people, $myUsername): string {
+            $username = Str::lower($match[1]);
+
+            if (! array_key_exists($username, $people)) {
+                return $match[0];
+            }
+
+            $class = $username === Str::lower((string) $myUsername) ? 'rounded bg-amber-400/25 px-0.5 font-bold text-amber-300' : 'font-bold';
+
+            return '<span class="'.$class.'">@'.e($people[$username]).'</span>';
+        }, e((string) $this->body));
+
+        return new HtmlString((string) $html);
     }
 
     /**

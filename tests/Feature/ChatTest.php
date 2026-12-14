@@ -465,3 +465,34 @@ test('after 15 minutes a message can no longer be edited or deleted', function (
         ->body->toBe('Oud bericht')
         ->isDeleted()->toBeFalse();
 });
+
+test('a mention of a player is highlighted, and stays escaped', function () {
+    $player = User::factory()->player()->create(['username' => 'antoine']);
+    User::factory()->player()->create(['username' => 'albert']);
+    ChatMessage::factory()->for($player)->create(['body' => 'Hoi @albert en @onbekend <b>vet</b>']);
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->assertSeeHtml('<span class="font-bold">@Albert</span>')
+        ->assertSeeHtml('@onbekend &lt;b&gt;vet&lt;/b&gt;');
+});
+
+test('the mentions in a message are found by username', function () {
+    $message = ChatMessage::factory()->make(['body' => '@Albert kom je? Mail naar jan@example.com, @guus ook. @albert']);
+
+    expect($message->mentionedUsernames())->toBe(['albert', 'guus']);
+});
+
+test('someone who is mentioned gets a notification saying so', function () {
+    Notification::fake();
+    $writer = User::factory()->player()->create(['username' => 'albert']);
+    $mentioned = User::factory()->player()->create(['username' => 'guus']);
+    $other = User::factory()->player()->create();
+    foreach ([$mentioned, $other] as $index => $user) {
+        $user->updatePushSubscription("https://push.example.com/{$index}", 'sleutel', 'geheim', 'aes128gcm');
+    }
+
+    app(SendChatMessage::class)($writer, '@guus neem jij de keu mee?');
+
+    Notification::assertSentTo($mentioned, NewChatMessage::class, fn (NewChatMessage $notification): bool => $notification->toWebPush($mentioned, $notification)->toArray()['title'] === 'Albert noemde je');
+    Notification::assertSentTo($other, NewChatMessage::class, fn (NewChatMessage $notification): bool => $notification->toWebPush($other, $notification)->toArray()['title'] === 'Albert');
+});

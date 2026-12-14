@@ -107,6 +107,17 @@ class User extends Authenticatable implements HasPasskeys
     }
 
     /**
+     * Iedereen die de app mag gebruiken (admin en members, niet geblokkeerd).
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeAppUsers(Builder $query): void
+    {
+        $query->where('is_banned', false)
+            ->whereHas('roles', fn (Builder $query) => $query->whereIn('name', self::APP_ROLES));
+    }
+
+    /**
      * Voegt de totalen toe die op de Stand en de spelerspagina staan, alleen over afgeronde wedstrijden:
      * total_games_played, total_games_won, total_cups_won, total_points en average_points.
      * Met een jaar telt alleen dat jaar mee.
