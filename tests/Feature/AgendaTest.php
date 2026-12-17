@@ -5,6 +5,7 @@ use App\Actions\Agenda\SetAttendance;
 use App\Enums\AttendanceStatus;
 use App\Events\AgendaUpdated;
 use App\Models\Event;
+use App\Models\Profile;
 use App\Models\User;
 use App\Notifications\EventInvitation;
 use Illuminate\Support\Carbon;
@@ -203,4 +204,25 @@ test('the admin never gets a badge', function () {
     Event::factory()->create();
 
     expect($admin->unansweredEventsCount())->toBe(0);
+});
+
+test('upcoming birthdays are shown in the agenda between the events', function () {
+    $this->travelTo(Carbon::create(2027, 4, 15, 12));
+    $player = User::factory()->player()->create(['username' => 'antoine']);
+    User::factory()->player()->create(['username' => 'guus'])->profile()->create(['birthday_day' => 20, 'birthday_month' => 4]);
+    User::factory()->player()->create(['username' => 'albert'])->profile()->create(['birthday_day' => 3, 'birthday_month' => 12]);
+    Event::factory()->create(['title' => 'Biljartavond', 'date' => Carbon::create(2027, 4, 18, 20)]);
+
+    Livewire::actingAs($player)->test('pages::agenda.index')
+        ->assertSeeInOrder(['Biljartavond', 'Guus is jarig'])
+        ->assertDontSee('Albert is jarig');
+});
+
+test('a birthday on 29 February is on 28 February in an ordinary year, and today counts', function () {
+    $profile = new Profile(['birthday_day' => 29, 'birthday_month' => 2]);
+
+    expect($profile->nextBirthday(Carbon::create(2027, 1, 10))->toDateString())->toBe('2027-02-28')
+        ->and($profile->nextBirthday(Carbon::create(2028, 2, 29, 18))->toDateString())->toBe('2028-02-29')
+        ->and($profile->nextBirthday(Carbon::create(2027, 3, 1))->toDateString())->toBe('2028-02-29')
+        ->and((new Profile)->nextBirthday())->toBeNull();
 });
