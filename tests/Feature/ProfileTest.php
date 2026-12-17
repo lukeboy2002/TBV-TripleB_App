@@ -206,3 +206,14 @@ test('a player chooses which notifications they want, with everything on by defa
     expect($player->fresh()->wantsPush('chat'))->toBeFalse()
         ->and($player->fresh()->wantsPush('birthdays'))->toBeTrue();
 });
+
+test('the question to switch on notifications can save this phone', function () {
+    $player = User::factory()->player()->create();
+
+    Livewire::actingAs($player)->test('push-prompt')
+        ->assertSee('Meldingen aanzetten?')
+        ->call('savePushSubscription', ['endpoint' => 'https://push.example.com/1', 'keys' => ['p256dh' => 'sleutel', 'auth' => 'geheim']])
+        ->assertHasNoErrors();
+
+    expect($player->pushSubscriptions()->count())->toBe(1);
+});

@@ -20,11 +20,20 @@ const urlBase64ToUint8Array = (base64) => {
     return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 };
 
+/** Op dit toestel zelf uitgezet (of "Niet nu" gekozen): dan niet automatisch aanzetten en niet opnieuw vragen. */
+const PUSH_OFF_KEY = 'tripleb-push-off';
+
 window.pushToggle = (publicKey, wire) => ({
+    notNow() {
+        localStorage.setItem(PUSH_OFF_KEY, '1');
+        this.canAsk = false;
+    },
+
     supported: Boolean(publicKey) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
     enabled: false,
     busy: false,
     blocked: false,
+    canAsk: false,
 
     async init() {
         if (! this.supported) {
@@ -33,8 +42,15 @@ window.pushToggle = (publicKey, wire) => ({
 
         this.blocked = Notification.permission === 'denied';
         const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        let subscription = await registration.pushManager.getSubscription();
+
+        // Standaard aan: had je al toestemming gegeven en heb je het op dit toestel niet zelf uitgezet, dan meteen aanmelden.
+        if (! subscription && Notification.permission === 'granted' && localStorage.getItem(PUSH_OFF_KEY) === null) {
+            subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+        }
+
         this.enabled = Boolean(subscription) && Notification.permission === 'granted';
+        this.canAsk = ! this.enabled && Notification.permission === 'default' && localStorage.getItem(PUSH_OFF_KEY) === null;
 
         // Na een nieuwe sleutel of een andere login: de server weer bijwerken.
         if (this.enabled) {
@@ -56,6 +72,7 @@ window.pushToggle = (publicKey, wire) => ({
             if (this.enabled && current) {
                 await wire.removePushSubscription(current.endpoint);
                 await current.unsubscribe();
+                localStorage.setItem(PUSH_OFF_KEY, '1');
                 this.enabled = false;
 
                 return;
@@ -65,6 +82,8 @@ window.pushToggle = (publicKey, wire) => ({
             this.blocked = permission === 'denied';
 
             if (permission !== 'granted') {
+                this.canAsk = false;
+
                 return;
             }
 
@@ -74,7 +93,9 @@ window.pushToggle = (publicKey, wire) => ({
             });
 
             await wire.savePushSubscription(subscription.toJSON());
+            localStorage.removeItem(PUSH_OFF_KEY);
             this.enabled = true;
+            this.canAsk = false;
         } finally {
             this.busy = false;
         }

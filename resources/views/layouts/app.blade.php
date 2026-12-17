@@ -30,6 +30,8 @@
         </div>
     </header>
 
+    <livewire:push-prompt/>
+
     {{ $slot }}
 
     <nav x-data="{ more: false }" x-on:keydown.escape.window="more = false"

@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\Validator;
+use App\Actions\Push\SavePushSubscription;
 use Livewire\Component;
 
 /**
@@ -36,19 +36,11 @@ new class extends Component
     }
 
     /**
-     * Deze telefoon of browser krijgt voortaan meldingen.
-     *
-     * @param  array{endpoint?: mixed, keys?: array{p256dh?: mixed, auth?: mixed}}  $subscription
+     * @param  array<mixed>  $subscription
      */
-    public function savePushSubscription(array $subscription): void
+    public function savePushSubscription(array $subscription, SavePushSubscription $savePushSubscription): void
     {
-        $validated = Validator::make($subscription, [
-            'endpoint' => ['required', 'url:https', 'max:1024'],
-            'keys.p256dh' => ['required', 'string', 'max:255'],
-            'keys.auth' => ['required', 'string', 'max:255'],
-        ])->validate();
-
-        $this->user()->updatePushSubscription($validated['endpoint'], $validated['keys']['p256dh'], $validated['keys']['auth'], 'aes128gcm');
+        $savePushSubscription($this->user(), $subscription);
     }
 
     public function removePushSubscription(string $endpoint): void
