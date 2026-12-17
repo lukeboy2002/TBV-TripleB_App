@@ -151,3 +151,26 @@ test('an account can be deleted with the password, the default photo stays', fun
     Storage::disk('tripleb')->assertMissing('profile-photos/eigen.jpg');
     Storage::disk('tripleb')->assertExists('members/jan.jpg');
 });
+
+test('a player can set their birthday without a year, and remove it again', function () {
+    $player = User::factory()->player()->create(['username' => 'guus']);
+    $component = Livewire::actingAs($player)->test('profile.details')
+        ->set('birthdayDay', 29)
+        ->set('birthdayMonth', 2)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($player->fresh()->profile)->birthday_day->toBe(29)->birthday_month->toBe(2);
+
+    $component->set('birthdayDay', '')->set('birthdayMonth', '')->call('save')->assertHasNoErrors();
+    expect($player->fresh()->profile)->birthday_day->toBeNull()->birthday_month->toBeNull();
+});
+
+test('a birthday needs both day and month, and must exist', function () {
+    $player = User::factory()->player()->create(['username' => 'guus']);
+
+    Livewire::actingAs($player)->test('profile.details')
+        ->set('birthdayDay', 12)->call('save')->assertHasErrors('birthdayMonth');
+    Livewire::actingAs($player)->test('profile.details')
+        ->set('birthdayDay', 31)->set('birthdayMonth', 4)->call('save')->assertHasErrors('birthdayDay');
+});

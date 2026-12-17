@@ -2,12 +2,14 @@
 
 use App\Models\Profile;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /**
- * Profiel, onderdeel Gegevens: gebruikersnaam, naam, e-mail en woonplaats.
- * Zelfde onderdeel en teksten als op de website.
+ * Profiel, onderdeel Gegevens: gebruikersnaam, naam, e-mail, woonplaats en verjaardag.
+ * Zelfde onderdeel en teksten als op de website; de verjaardag (dag en maand, zonder jaar) is er alleen in de app.
  */
 new class extends Component
 {
@@ -19,6 +21,10 @@ new class extends Component
 
     public string $city = '';
 
+    public ?int $birthdayDay = null;
+
+    public ?int $birthdayMonth = null;
+
     public function mount(): void
     {
         $user = $this->user();
@@ -27,6 +33,8 @@ new class extends Component
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
         $this->city = (string) $user->profile?->city;
+        $this->birthdayDay = $user->profile?->birthday_day;
+        $this->birthdayMonth = $user->profile?->birthday_month;
     }
 
     public function save(): void
@@ -41,12 +49,24 @@ new class extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'city' => ['nullable', 'string', 'max:255'],
-        ], [], [
+            'birthdayDay' => ['nullable', 'required_with:birthdayMonth', 'integer', 'between:1,31'],
+            'birthdayMonth' => ['nullable', 'required_with:birthdayDay', 'integer', 'between:1,12'],
+        ], [
+            'birthdayDay.required_with' => 'Kies ook de dag.',
+            'birthdayMonth.required_with' => 'Kies ook de maand.',
+        ], [
             'username' => 'gebruikersnaam',
             'name' => 'naam',
             'email' => 'e-mailadres',
             'city' => 'woonplaats',
+            'birthdayDay' => 'dag',
+            'birthdayMonth' => 'maand',
         ]);
+
+        // 29 februari mag (schrikkeljaar); 31 april of 30 februari bestaat niet.
+        if ($validated['birthdayDay'] !== null && $validated['birthdayDay'] > Carbon::create(2024, $validated['birthdayMonth'])->daysInMonth) {
+            throw ValidationException::withMessages(['birthdayDay' => 'Die datum bestaat niet.']);
+        }
 
         $user->forceFill([
             'username' => $validated['username'],
@@ -56,6 +76,8 @@ new class extends Component
 
         Profile::updateOrCreate(['user_id' => $user->id], [
             'city' => $validated['city'] ?: null,
+            'birthday_day' => $validated['birthdayDay'],
+            'birthday_month' => $validated['birthdayMonth'],
         ]);
 
         $this->dispatch('profile-updated');
@@ -98,6 +120,28 @@ new class extends Component
                 <input wire:model="city" id="profile-city" type="text" autocomplete="address-level2" class="{{ $inputClass }}">
                 @error('city') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
             </div>
+            <fieldset>
+                <legend class="mb-1 block text-sm font-semibold text-slate-300">Verjaardag</legend>
+                <div class="grid grid-cols-[5.5rem_1fr] gap-3">
+                    <label for="profile-birthday-day" class="sr-only">Dag</label>
+                    <select wire:model="birthdayDay" id="profile-birthday-day" class="{{ $inputClass }}">
+                        <option value="">Dag</option>
+                        @foreach (range(1, 31) as $day)
+                            <option value="{{ $day }}">{{ $day }}</option>
+                        @endforeach
+                    </select>
+                    <label for="profile-birthday-month" class="sr-only">Maand</label>
+                    <select wire:model="birthdayMonth" id="profile-birthday-month" class="{{ $inputClass }}">
+                        <option value="">Maand</option>
+                        @foreach (range(1, 12) as $month)
+                            <option value="{{ $month }}">{{ Carbon::create(2024, $month)->translatedFormat('F') }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <p class="mt-1 text-xs text-muted">Zonder jaartal. Je verjaardag staat dan in de agenda van de app.</p>
+                @error('birthdayDay') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+                @error('birthdayMonth') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+            </fieldset>
         </div>
 
         <div class="flex items-center justify-end gap-3">
