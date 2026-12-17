@@ -10,7 +10,6 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -170,27 +169,6 @@ new #[Title('Chat')] class extends Component
         $this->reset('body', 'photo', 'replyToId');
         unset($this->replyingTo);
         $this->refreshMessages();
-    }
-
-    /**
-     * Deze telefoon of browser krijgt voortaan een melding bij een nieuw bericht.
-     *
-     * @param  array{endpoint?: mixed, keys?: array{p256dh?: mixed, auth?: mixed}}  $subscription
-     */
-    public function savePushSubscription(array $subscription): void
-    {
-        $validated = Validator::make($subscription, [
-            'endpoint' => ['required', 'url:https', 'max:1024'],
-            'keys.p256dh' => ['required', 'string', 'max:255'],
-            'keys.auth' => ['required', 'string', 'max:255'],
-        ])->validate();
-
-        auth()->user()->updatePushSubscription($validated['endpoint'], $validated['keys']['p256dh'], $validated['keys']['auth'], 'aes128gcm');
-    }
-
-    public function removePushSubscription(string $endpoint): void
-    {
-        auth()->user()->deletePushSubscription($endpoint);
     }
 
     #[On('echo-private:chat,ChatReactionChanged')]
@@ -372,21 +350,6 @@ new #[Title('Chat')] class extends Component
                     @endif
                 </button>
             @endforeach
-
-            {{-- Meldingen op deze telefoon aan of uit --}}
-            <div x-data="chatPush(@js(config('webpush.vapid.public_key')), $wire)" x-show="supported" x-cloak class="border-t-4 border-slate-700">
-                <button type="button" x-on:click="toggle()" x-bind:disabled="busy || (blocked && ! enabled)" role="switch" x-bind:aria-checked="enabled"
-                        class="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-slate-100 hover:bg-panel2 disabled:opacity-60">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke-linejoin="round"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" stroke-linecap="round"/></svg>
-                    <span class="flex-1">
-                        Meldingen
-                        <span class="block text-xs font-normal text-muted" x-text="blocked && ! enabled ? 'Geblokkeerd in je instellingen' : (enabled ? 'Aan op dit toestel' : 'Uit op dit toestel')"></span>
-                    </span>
-                    <span class="relative h-6 w-10 shrink-0 rounded-full transition" x-bind:class="enabled ? 'bg-blue' : 'bg-slate-600'" aria-hidden="true">
-                        <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition" x-bind:class="enabled && 'translate-x-4'"></span>
-                    </span>
-                </button>
-            </div>
         </div>
     </div>
 

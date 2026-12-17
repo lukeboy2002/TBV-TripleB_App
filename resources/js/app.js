@@ -20,7 +20,7 @@ const urlBase64ToUint8Array = (base64) => {
     return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 };
 
-window.chatPush = (publicKey, wire) => ({
+window.pushToggle = (publicKey, wire) => ({
     supported: Boolean(publicKey) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
     enabled: false,
     busy: false,

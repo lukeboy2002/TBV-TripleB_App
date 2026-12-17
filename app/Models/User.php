@@ -31,6 +31,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
  * @property bool $is_banned
  * @property string|null $profile_photo_path
  * @property int|null $chat_read_message_id
+ * @property array<string, bool>|null $push_preferences
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -62,6 +63,17 @@ class User extends Authenticatable implements HasPasskeys
      * Alleen deze rol speelt mee: in lijsten, standen en wedstrijden (de admin dus niet).
      */
     public const PLAYER_ROLE = 'member';
+
+    /**
+     * De soorten meldingen op de telefoon die je los aan of uit zet. Standaard staat alles aan.
+     *
+     * @var array<string, array{label: string, description: string}>
+     */
+    public const PUSH_TYPES = [
+        'chat' => ['label' => 'Chatberichten', 'description' => 'Bij elk nieuw bericht in de chat.'],
+        'mentions' => ['label' => 'Als iemand je noemt', 'description' => 'Als iemand @jouwnaam typt, ook als chatberichten uit staan.'],
+        'birthdays' => ['label' => 'Verjaardagen', 'description' => 'Om 9 uur als er iemand jarig is.'],
+    ];
 
     /**
      * Map (op de storage van de site) met zelf gekozen profielfoto's. Alleen hieruit wordt ooit iets verwijderd;
@@ -221,6 +233,18 @@ class User extends Authenticatable implements HasPasskeys
      * Altijd vers uit de database, want de ingelogde gebruiker kan van vóór het laatste lezen zijn.
      */
     /**
+     * Wil deze speler meldingen van deze soort (zie {@see self::PUSH_TYPES})?
+     */
+    public function wantsPush(string $type): bool
+    {
+        $preferences = array_key_exists('push_preferences', $this->getAttributes())
+            ? $this->push_preferences
+            : static::query()->whereKey($this->id)->first(['id', 'push_preferences'])?->push_preferences;
+
+        return (bool) ($preferences[$type] ?? true);
+    }
+
+    /**
      * Heeft deze speler het bericht al gezien (de chat stond open toen het binnenkwam)?
      */
     public function hasSeenChatMessage(ChatMessage $message): bool
@@ -255,6 +279,7 @@ class User extends Authenticatable implements HasPasskeys
             'password' => 'hashed',
             'is_banned' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
+            'push_preferences' => 'array',
         ];
     }
 

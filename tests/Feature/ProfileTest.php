@@ -174,3 +174,35 @@ test('a birthday needs both day and month, and must exist', function () {
     Livewire::actingAs($player)->test('profile.details')
         ->set('birthdayDay', 31)->set('birthdayMonth', 4)->call('save')->assertHasErrors('birthdayDay');
 });
+
+test('a player can switch on notifications for this phone and switch them off again', function () {
+    $player = User::factory()->player()->create();
+    $subscription = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc123', 'keys' => ['p256dh' => 'publieke-sleutel', 'auth' => 'geheim']];
+    $profile = Livewire::actingAs($player)->test('profile.notifications');
+
+    $profile->call('savePushSubscription', $subscription)->assertHasNoErrors();
+    expect($player->pushSubscriptions()->sole())
+        ->endpoint->toBe('https://fcm.googleapis.com/fcm/send/abc123')
+        ->public_key->toBe('publieke-sleutel')
+        ->auth_token->toBe('geheim');
+
+    $profile->call('removePushSubscription', 'https://fcm.googleapis.com/fcm/send/abc123');
+    expect($player->pushSubscriptions()->count())->toBe(0);
+});
+
+test('a notification subscription needs a secure address and keys', function () {
+    Livewire::actingAs(User::factory()->player()->create())->test('profile.notifications')
+        ->call('savePushSubscription', ['endpoint' => 'http://example.com/push', 'keys' => []])
+        ->assertHasErrors(['endpoint', 'keys.p256dh', 'keys.auth']);
+});
+
+test('a player chooses which notifications they want, with everything on by default', function () {
+    $player = User::factory()->player()->create();
+
+    $profile = Livewire::actingAs($player)->test('profile.notifications')
+        ->assertSet('preferences', ['chat' => true, 'mentions' => true, 'birthdays' => true])
+        ->set('preferences.chat', false);
+
+    expect($player->fresh()->wantsPush('chat'))->toBeFalse()
+        ->and($player->fresh()->wantsPush('birthdays'))->toBeTrue();
+});

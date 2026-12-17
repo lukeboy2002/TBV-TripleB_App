@@ -16,7 +16,8 @@ class SendBirthdayNotifications extends Command
     public function handle(): int
     {
         $people = User::query()->appUsers()->with('profile')->get();
-        $recipients = User::query()->appUsers()->whereHas('pushSubscriptions')->get();
+        $recipients = User::query()->appUsers()->whereHas('pushSubscriptions')->get()
+            ->filter(fn (User $user): bool => $user->wantsPush('birthdays'));
 
         $birthdayPeople = $people->filter(fn (User $user): bool => (bool) $user->profile?->nextBirthday()?->isToday());
 

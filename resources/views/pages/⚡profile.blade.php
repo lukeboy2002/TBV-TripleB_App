@@ -17,6 +17,7 @@ new #[Title('Mijn profiel')] class extends Component
 
     <livewire:profile.photo />
     <livewire:profile.details />
+    <livewire:profile.notifications />
     <livewire:profile.password />
     <livewire:profile.two-factor />
     <livewire:passkey-manager />

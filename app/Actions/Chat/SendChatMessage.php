@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\NewChatMessage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 class SendChatMessage
 {
@@ -19,7 +20,7 @@ class SendChatMessage
 
     /**
      * Plaatst een bericht (tekst, foto of allebei, eventueel als antwoord op een ander bericht) in de groepschat en stuurt het live naar iedereen die de chat open heeft.
-     * Wie meldingen aan heeft gezet, krijgt er ook een op zijn telefoon.
+     * Wie meldingen voor de chat aan heeft (of genoemd wordt), krijgt er ook een op zijn telefoon.
      */
     public function __invoke(User $user, ?string $body, ?UploadedFile $photo = null, ?ChatMessage $replyTo = null): ChatMessage
     {
@@ -38,7 +39,10 @@ class SendChatMessage
             ->whereKeyNot($user->id)
             ->whereHas('pushSubscriptions')
             ->get()
-            ->filter(fn (User $recipient): bool => $recipient->canUseApp());
+            ->filter(fn (User $recipient): bool => $recipient->canUseApp() && (
+                $recipient->wantsPush('chat')
+                || ($recipient->wantsPush('mentions') && in_array(Str::lower($recipient->username), $message->mentionedUsernames(), true))
+            ));
 
         Notification::send($recipients, new NewChatMessage($message));
 

@@ -36,3 +36,15 @@ test('no notifications on a day without birthdays', function () {
 
     Notification::assertNothingSent();
 });
+
+test('someone with birthday notifications off does not get them', function () {
+    Notification::fake();
+    $this->travelTo(Carbon::create(2027, 4, 20, 9));
+    User::factory()->player()->create()->profile()->create(['birthday_day' => 20, 'birthday_month' => 4]);
+    $other = User::factory()->player()->create(['push_preferences' => ['chat' => true, 'mentions' => true, 'birthdays' => false]]);
+    $other->updatePushSubscription('https://push.example.com/1', 'sleutel', 'geheim', 'aes128gcm');
+
+    $this->artisan('tripleb:birthdays')->assertSuccessful();
+
+    Notification::assertNothingSent();
+});

@@ -342,27 +342,6 @@ test('the chat can show only starred messages or only photos', function () {
         ->assertSee(['Bewaren', 'Fotootje', 'Gewoon een bericht']);
 });
 
-test('a player can switch on notifications for this phone and switch them off again', function () {
-    $player = User::factory()->player()->create();
-    $subscription = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc123', 'keys' => ['p256dh' => 'publieke-sleutel', 'auth' => 'geheim']];
-    $chat = Livewire::actingAs($player)->test('pages::chat');
-
-    $chat->call('savePushSubscription', $subscription)->assertHasNoErrors();
-    expect($player->pushSubscriptions()->sole())
-        ->endpoint->toBe('https://fcm.googleapis.com/fcm/send/abc123')
-        ->public_key->toBe('publieke-sleutel')
-        ->auth_token->toBe('geheim');
-
-    $chat->call('removePushSubscription', 'https://fcm.googleapis.com/fcm/send/abc123');
-    expect($player->pushSubscriptions()->count())->toBe(0);
-});
-
-test('a notification subscription needs a secure address and keys', function () {
-    Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')
-        ->call('savePushSubscription', ['endpoint' => 'http://example.com/push', 'keys' => []])
-        ->assertHasErrors(['endpoint', 'keys.p256dh', 'keys.auth']);
-});
-
 test('a new message notifies the other players with notifications on, but not the writer', function () {
     Notification::fake();
     $writer = User::factory()->player()->create(['username' => 'albert']);
@@ -495,4 +474,17 @@ test('someone who is mentioned gets a notification saying so', function () {
 
     Notification::assertSentTo($mentioned, NewChatMessage::class, fn (NewChatMessage $notification): bool => $notification->toWebPush($mentioned, $notification)->toArray()['title'] === 'Albert noemde je');
     Notification::assertSentTo($other, NewChatMessage::class, fn (NewChatMessage $notification): bool => $notification->toWebPush($other, $notification)->toArray()['title'] === 'Albert');
+});
+
+test('with chat notifications off you only get one when someone mentions you', function () {
+    Notification::fake();
+    $writer = User::factory()->player()->create(['username' => 'albert']);
+    $guus = User::factory()->player()->create(['username' => 'guus', 'push_preferences' => ['chat' => false, 'mentions' => true, 'birthdays' => true]]);
+    $guus->updatePushSubscription('https://push.example.com/1', 'sleutel', 'geheim', 'aes128gcm');
+
+    app(SendChatMessage::class)($writer, 'Gewoon een bericht');
+    Notification::assertNotSentTo($guus, NewChatMessage::class);
+
+    app(SendChatMessage::class)($writer, '@guus kom je ook?');
+    Notification::assertSentToTimes($guus, NewChatMessage::class, 1);
 });
