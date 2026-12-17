@@ -87,6 +87,14 @@
                                 @if ($tab['route'] === 'agenda.index')
                                     <livewire:agenda-badge/>
                                 @endif
+                                @if ($tab['route'] === 'players')
+                                    {{-- Hoeveel spelers de app nu open hebben --}}
+                                    <span x-data="{ online: window.onlinePeople ?? [] }" x-on:online-changed.window="online = $event.detail"
+                                          x-show="online.length" x-cloak class="pointer-events-none absolute -top-1.5 -right-2.5">
+                                        <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] leading-none font-bold text-white ring-2 ring-ink"
+                                              x-text="online.length > 9 ? '9+' : online.length" x-bind:aria-label="online.length + ' online'"></span>
+                                    </span>
+                                @endif
                             </span>
                         <span>{{ $tab['label'] }}</span>
                     </a>
