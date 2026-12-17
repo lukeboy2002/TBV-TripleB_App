@@ -329,7 +329,7 @@ new #[Title('Chat')] class extends Component
       x-data="{ viewer: null, menu: null, press: null, deleting: null, toBottom() { $nextTick(() => window.scrollTo({ top: document.body.scrollHeight })) } }"
       x-init="toBottom()"
       x-on:chat-updated.window="toBottom()">
-    <div class="relative mb-4" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
+    <div class="relative mb-4" x-data="{ open: false, online: window.onlinePeople ?? [] }" x-on:online-changed.window="online = $event.detail" x-on:keydown.escape.window="open = false">
         <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-controls="chat-menu"
                 class="flex items-center gap-3 text-left">
             @if ($this->clubPhotoUrl)
@@ -342,12 +342,22 @@ new #[Title('Chat')] class extends Component
                     Chat
                     <svg viewBox="0 0 24 24" class="h-5 w-5 text-muted transition" x-bind:class="open && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </span>
-                <span class="block text-xs font-semibold text-muted">{{ self::FILTERS[$filter] }}</span>
+                <span class="block text-xs font-semibold text-muted">
+                    {{ self::FILTERS[$filter] }}
+                    <span x-show="online.length" x-cloak> · <span class="inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" aria-hidden="true"></span> <span x-text="online.length + ' online'"></span></span>
+                </span>
             </span>
         </button>
 
         <div id="chat-menu" x-show="open" x-cloak x-transition.opacity x-on:click.outside="open = false"
              class="absolute top-full left-0 z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-700 bg-panel shadow-2xl">
+            <div x-show="online.length" class="border-b-4 border-slate-700 px-4 py-3 text-sm">
+                <div class="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                    <span x-text="online.length + ' online'"></span>
+                </div>
+                <div class="mt-1 text-slate-200" x-text="online.map((person) => person.name).sort().join(', ')"></div>
+            </div>
             @foreach (self::FILTERS as $key => $label)
                 <button type="button" wire:click="showFilter('{{ $key }}')" x-on:click="open = false"
                         @class(['flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-panel2', 'text-blue' => $filter === $key, 'text-slate-100' => $filter !== $key, 'border-t border-slate-700' => ! $loop->first])>

@@ -18,3 +18,12 @@ Broadcast::channel('agenda', function (User $user): bool {
 Broadcast::channel('chat', function (User $user): bool {
     return $user->canUseApp();
 });
+
+/**
+ * Wie de app nu open heeft (aanwezigheidskanaal): de chat toont hoeveel en wie.
+ *
+ * @return array{id: int, name: string}|false
+ */
+Broadcast::channel('online', function (User $user): array|false {
+    return $user->canUseApp() ? ['id' => $user->id, 'name' => $user->displayName()] : false;
+});

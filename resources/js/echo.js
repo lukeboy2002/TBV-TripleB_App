@@ -41,3 +41,20 @@ document.addEventListener('visibilitychange', () => {
         refreshAllComponents();
     }
 });
+
+/**
+ * Wie de app open heeft. Elke ingelogde pagina meldt zich aan; de chat laat het aantal en de namen zien.
+ */
+window.onlinePeople = [];
+
+const announceOnline = (people) => {
+    window.onlinePeople = people;
+    window.dispatchEvent(new CustomEvent('online-changed', { detail: people }));
+};
+
+if (document.body?.hasAttribute('data-online-channel')) {
+    window.Echo.join('online')
+        .here((people) => announceOnline(people))
+        .joining((person) => announceOnline([...window.onlinePeople.filter((other) => other.id !== person.id), person]))
+        .leaving((person) => announceOnline(window.onlinePeople.filter((other) => other.id !== person.id)));
+}

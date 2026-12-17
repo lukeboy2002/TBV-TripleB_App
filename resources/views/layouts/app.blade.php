@@ -3,7 +3,7 @@
 <head>
     @include('layouts.head')
 </head>
-<body class="min-h-screen font-sans text-slate-100 antialiased">
+<body class="min-h-screen font-sans text-slate-100 antialiased" data-online-channel>
 <div class="mx-auto min-h-screen max-w-md bg-ink pb-28">
     <header class="flex items-center justify-between px-5 pt-7 pb-5">
         <a href="{{ route('home') }}" wire:navigate class="flex items-center gap-3">
