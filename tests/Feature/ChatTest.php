@@ -556,3 +556,13 @@ test('in a poll with multiple choices you can vote for more than one option', fu
     expect(ChatPollVote::query()->count())->toBe(2)
         ->and($message->poll->fresh()->load('options.votes')->voterCount())->toBe(1);
 });
+
+test('the votes of a poll can be viewed per option', function () {
+    $player = User::factory()->player()->create(['username' => 'guus']);
+    $message = app(CreateChatPoll::class)($player, 'Welke avond?', ['Dinsdag', 'Donderdag']);
+    app(VoteInChatPoll::class)($player, $message->poll->options->first());
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->assertSee('Bekijk stemmen')
+        ->assertSeeInOrder(['Dinsdag', 'Guus', 'Donderdag', 'Nog niemand']);
+});

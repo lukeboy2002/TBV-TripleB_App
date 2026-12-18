@@ -87,7 +87,7 @@ new #[Title('Chat')] class extends Component
     public function messages(): Collection
     {
         return $this->messagesQuery()
-            ->with(['user.profile', 'reactions.user', 'replyTo.user', 'replyTo.poll', 'poll.options.votes.user'])
+            ->with(['user.profile', 'reactions.user', 'replyTo.user', 'replyTo.poll', 'poll.options.votes.user.profile'])
             ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
             ->withExists(['starredBy as starred_by_me' => fn ($query) => $query->whereKey(auth()->id())])
             ->latest('id')
@@ -593,9 +593,42 @@ new #[Title('Chat')] class extends Component
                                         </button>
                                     @endforeach
                                 </div>
-                                <p @class(['mt-1.5 text-xs', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
-                                    {{ $voterCount === 1 ? '1 persoon heeft gestemd' : $voterCount.' mensen hebben gestemd' }}
-                                </p>
+                                <div x-data="{ showVotes: false }" class="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                                    <span @class(['text-white/70' => $isMine, 'text-muted' => ! $isMine])>{{ $voterCount === 1 ? '1 persoon heeft gestemd' : $voterCount.' mensen hebben gestemd' }}</span>
+                                    @if ($voterCount > 0)
+                                        <button type="button" x-on:click="showVotes = true" @class(['font-bold underline-offset-2 hover:underline', 'text-white' => $isMine, 'text-blue' => ! $isMine])>Bekijk stemmen</button>
+                                        <template x-teleport="body">
+                                            <div x-show="showVotes" x-cloak x-transition.opacity x-on:keydown.escape.window="showVotes = false"
+                                                 class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true">
+                                                <div x-on:click.outside="showVotes = false" class="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-3xl border border-slate-700 bg-panel p-5 text-slate-100 shadow-2xl">
+                                                    <h2 class="text-lg font-bold">{{ $poll->question }}</h2>
+                                                    <p class="text-sm text-muted">{{ $voterCount === 1 ? '1 persoon heeft gestemd' : $voterCount.' mensen hebben gestemd' }}</p>
+                                                    <div class="mt-4 space-y-4">
+                                                        @foreach ($poll->options as $option)
+                                                            <div wire:key="poll-votes-{{ $option->id }}">
+                                                                <div class="flex items-center justify-between border-b border-slate-700 pb-1">
+                                                                    <span class="font-semibold">{{ $option->label }}</span>
+                                                                    <span class="text-sm font-bold text-muted tabular-nums">{{ $option->votes->count() }}</span>
+                                                                </div>
+                                                                <div class="mt-2 space-y-2">
+                                                                    @forelse ($option->votes->sortBy(fn ($vote) => $vote->user->displayName()) as $vote)
+                                                                        <div class="flex items-center gap-2">
+                                                                            <x-avatar :user="$vote->user" size="h-7 w-7"/>
+                                                                            <span class="text-sm">{{ $vote->user->displayName() }}</span>
+                                                                        </div>
+                                                                    @empty
+                                                                        <p class="text-sm text-muted">Nog niemand</p>
+                                                                    @endforelse
+                                                                </div>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                    <button type="button" x-on:click="showVotes = false" class="mt-5 w-full rounded-2xl bg-panel2 py-3 font-semibold text-slate-200 hover:bg-slate-700">Sluiten</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    @endif
+                                </div>
                             </div>
                         @endif
                         @if ($message->body !== null)
