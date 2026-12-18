@@ -1,11 +1,15 @@
 <?php
 
+use App\Actions\Chat\CreateChatPoll;
 use App\Actions\Chat\DeleteChatMessage;
 use App\Actions\Chat\EditChatMessage;
 use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
+use App\Actions\Chat\VoteInChatPoll;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageReaction;
+use App\Models\ChatPoll;
+use App\Models\ChatPollOption;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -51,6 +55,16 @@ new #[Title('Chat')] class extends Component
     /** Het eigen bericht dat je nu aan het bewerken bent. */
     public ?int $editingId = null;
 
+    /** Een nieuwe poll maken: staat het formulier open, en wat is er ingevuld. */
+    public bool $creatingPoll = false;
+
+    public string $pollQuestion = '';
+
+    /** @var list<string> */
+    public array $pollOptions = ['', ''];
+
+    public bool $pollAllowsMultiple = false;
+
     public function mount(): void
     {
         auth()->user()->markChatAsRead();
@@ -73,7 +87,7 @@ new #[Title('Chat')] class extends Component
     public function messages(): Collection
     {
         return $this->messagesQuery()
-            ->with(['user.profile', 'reactions.user', 'replyTo.user'])
+            ->with(['user.profile', 'reactions.user', 'replyTo.user', 'replyTo.poll', 'poll.options.votes.user'])
             ->withExists(['replies as has_replies' => fn ($query) => $query->whereNull('deleted_at')])
             ->withExists(['starredBy as starred_by_me' => fn ($query) => $query->whereKey(auth()->id())])
             ->latest('id')
@@ -174,6 +188,7 @@ new #[Title('Chat')] class extends Component
     #[On('echo-private:chat,ChatReactionChanged')]
     #[On('echo-private:chat,ChatMessageDeleted')]
     #[On('echo-private:chat,ChatMessageEdited')]
+    #[On('echo-private:chat,ChatPollVoted')]
     public function refreshReactions(): void
     {
         unset($this->messages);
@@ -250,6 +265,81 @@ new #[Title('Chat')] class extends Component
 
         $this->replyToId = $message->id;
         unset($this->replyingTo);
+    }
+
+    public function openPollForm(): void
+    {
+        $this->cancelEditing();
+        $this->resetErrorBag();
+        $this->reset('pollQuestion', 'pollOptions', 'pollAllowsMultiple');
+        $this->creatingPoll = true;
+    }
+
+    public function closePollForm(): void
+    {
+        $this->reset('creatingPoll', 'pollQuestion', 'pollOptions', 'pollAllowsMultiple');
+        $this->resetErrorBag();
+    }
+
+    public function addPollOption(): void
+    {
+        if (count($this->pollOptions) < ChatPoll::MAX_OPTIONS) {
+            $this->pollOptions[] = '';
+        }
+    }
+
+    public function removePollOption(int $index): void
+    {
+        if (count($this->pollOptions) > ChatPoll::MIN_OPTIONS) {
+            unset($this->pollOptions[$index]);
+            $this->pollOptions = array_values($this->pollOptions);
+        }
+    }
+
+    public function createPoll(CreateChatPoll $createChatPoll): void
+    {
+        $this->pollQuestion = trim($this->pollQuestion);
+        $this->pollOptions = array_map(fn (mixed $option): string => trim((string) $option), $this->pollOptions);
+        $filledOptions = array_values(array_filter($this->pollOptions, fn (string $option): bool => $option !== ''));
+
+        $this->validate([
+            'pollQuestion' => ['required', 'string', 'max:255'],
+            'pollOptions' => ['array', 'max:'.ChatPoll::MAX_OPTIONS],
+            'pollOptions.*' => ['nullable', 'string', 'max:100'],
+        ], [
+            'pollQuestion.required' => 'Typ een vraag.',
+            'pollQuestion.max' => 'De vraag is te lang (max. 255 tekens).',
+            'pollOptions.*.max' => 'Een keuze is te lang (max. 100 tekens).',
+        ]);
+
+        if (count($filledOptions) < ChatPoll::MIN_OPTIONS) {
+            $this->addError('pollOptions', 'Vul minstens '.ChatPoll::MIN_OPTIONS.' keuzes in.');
+
+            return;
+        }
+
+        if (count(array_unique(array_map(Str::lower(...), $filledOptions))) !== count($filledOptions)) {
+            $this->addError('pollOptions', 'Twee keuzes zijn hetzelfde.');
+
+            return;
+        }
+
+        $createChatPoll(auth()->user(), $this->pollQuestion, $filledOptions, $this->pollAllowsMultiple);
+
+        $this->closePollForm();
+        $this->refreshMessages();
+    }
+
+    public function vote(int $optionId, VoteInChatPoll $voteInChatPoll): void
+    {
+        $option = ChatPollOption::query()->with('poll.message')->findOrFail($optionId);
+
+        if ($option->poll->message->isDeleted()) {
+            return;
+        }
+
+        $voteInChatPoll(auth()->user(), $option);
+        $this->refreshReactions();
     }
 
     public function startEditing(int $messageId): void
@@ -473,6 +563,41 @@ new #[Title('Chat')] class extends Component
                                 <img src="{{ $imageUrl }}" alt="Foto van {{ $message->user->displayName() }}" loading="lazy" class="max-h-80 w-full object-cover">
                             </button>
                         @endif
+                        @if ($message->poll && ! $isDeleted)
+                            @php($poll = $message->poll)
+                            @php($voterCount = $poll->voterCount())
+                            <div class="min-w-56 py-1">
+                                <p class="flex items-center gap-1.5 font-bold">
+                                    <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" stroke-linecap="round"/></svg>
+                                    {{ $poll->question }}
+                                </p>
+                                <p @class(['mb-2 text-xs', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>{{ $poll->allows_multiple ? 'Kies een of meer' : 'Kies er een' }}</p>
+                                <div class="space-y-1.5">
+                                    @foreach ($poll->options as $option)
+                                        @php($votes = $option->votes)
+                                        @php($votedByMe = $votes->contains('user_id', auth()->id()))
+                                        @php($percentage = $voterCount > 0 ? (int) round($votes->count() / $voterCount * 100) : 0)
+                                        <button type="button" wire:key="poll-option-{{ $option->id }}" wire:click="vote({{ $option->id }})"
+                                                title="{{ $votes->map(fn ($vote) => $vote->user->displayName())->sort()->implode(', ') ?: 'Nog geen stemmen' }}"
+                                                @class(['relative block w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-sm transition active:scale-[0.98]', 'border-white/30 bg-white/10' => $isMine, 'border-slate-600 bg-ink/40' => ! $isMine])>
+                                            <span @class(['absolute inset-y-0 left-0 transition-all', 'bg-white/25' => $isMine, 'bg-blue/30' => ! $isMine]) style="width: {{ $percentage }}%" aria-hidden="true"></span>
+                                            <span class="relative flex items-center gap-2">
+                                                <span @class(['flex h-4 w-4 shrink-0 items-center justify-center border-2', 'rounded-full' => ! $poll->allows_multiple, 'rounded' => $poll->allows_multiple, 'border-current bg-current' => $votedByMe, 'border-current opacity-60' => ! $votedByMe])>
+                                                    @if ($votedByMe)
+                                                        <svg viewBox="0 0 24 24" @class(['h-3 w-3', 'text-blue' => $isMine, 'text-panel' => ! $isMine]) fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="m5 12 5 5 9-10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                                    @endif
+                                                </span>
+                                                <span class="flex-1 font-semibold">{{ $option->label }}</span>
+                                                <span class="text-xs font-bold tabular-nums">{{ $votes->count() }}</span>
+                                            </span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                                <p @class(['mt-1.5 text-xs', 'text-white/70' => $isMine, 'text-muted' => ! $isMine])>
+                                    {{ $voterCount === 1 ? '1 persoon heeft gestemd' : $voterCount.' mensen hebben gestemd' }}
+                                </p>
+                            </div>
+                        @endif
                         @if ($message->body !== null)
                             <p class="break-words whitespace-pre-line">{{ $message->bodyHtml($this->people, auth()->user()->username) }}</p>
                         @endif
@@ -566,6 +691,9 @@ new #[Title('Chat')] class extends Component
         </div>
 
         <div class="flex items-end gap-2">
+            <button type="button" wire:click="openPollForm" @class(['flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700', 'hidden' => $editingId]) aria-label="Poll maken" title="Poll maken">
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" stroke-linecap="round"/></svg>
+            </button>
             <label @class(['flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel2 text-slate-300 hover:bg-slate-700', 'hidden' => $editingId]) title="Foto toevoegen">
                 <span class="sr-only">Foto toevoegen</span>
                 <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -589,6 +717,50 @@ new #[Title('Chat')] class extends Component
         @error('photo') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
         @error('message') <p class="mt-2 text-sm text-red-400">{{ $message }}</p> @enderror
     </form>
+
+    {{-- Een poll maken --}}
+    @if ($creatingPoll)
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="poll-title"
+             x-on:keydown.escape.window="$wire.closePollForm()">
+            <form wire:submit="createPoll" class="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-3xl border border-slate-700 bg-panel p-5 shadow-2xl">
+                <h2 id="poll-title" class="text-lg font-bold">Poll maken</h2>
+
+                <label for="poll-question" class="mt-4 mb-1 block text-sm font-semibold text-slate-300">Vraag</label>
+                <input wire:model="pollQuestion" id="poll-question" type="text" maxlength="255" placeholder="Bijv. Welke avond spelen we?" autofocus
+                       class="w-full rounded-2xl border border-slate-700 bg-panel2 px-4 py-3 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none">
+                @error('pollQuestion') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+
+                <p class="mt-4 mb-1 text-sm font-semibold text-slate-300">Keuzes</p>
+                <div class="space-y-2">
+                    @foreach ($pollOptions as $index => $option)
+                        <div wire:key="poll-form-option-{{ $index }}" class="flex items-center gap-2">
+                            <label for="poll-option-{{ $index }}" class="sr-only">Keuze {{ $index + 1 }}</label>
+                            <input wire:model="pollOptions.{{ $index }}" id="poll-option-{{ $index }}" type="text" maxlength="100" placeholder="Keuze {{ $index + 1 }}"
+                                   class="min-w-0 flex-1 rounded-2xl border border-slate-700 bg-panel2 px-4 py-2.5 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none">
+                            @if (count($pollOptions) > ChatPoll::MIN_OPTIONS)
+                                <button type="button" wire:click="removePollOption({{ $index }})" aria-label="Keuze {{ $index + 1 }} weghalen" class="text-muted hover:text-slate-200">✕</button>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                @error('pollOptions') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+                @error('pollOptions.*') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
+                @if (count($pollOptions) < ChatPoll::MAX_OPTIONS)
+                    <button type="button" wire:click="addPollOption" class="mt-2 text-sm font-semibold text-blue">+ Keuze toevoegen</button>
+                @endif
+
+                <label class="mt-4 flex cursor-pointer items-center gap-3">
+                    <input type="checkbox" wire:model="pollAllowsMultiple" class="h-5 w-5 rounded border-slate-600 bg-panel2 text-blue focus:ring-0 focus:ring-offset-0">
+                    <span class="text-sm font-semibold">Meerdere keuzes toestaan</span>
+                </label>
+
+                <div class="mt-5 grid grid-cols-2 gap-3">
+                    <button type="button" wire:click="closePollForm" class="rounded-2xl bg-panel2 py-3 font-semibold text-slate-200 hover:bg-slate-700">Annuleren</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="createPoll" class="rounded-2xl bg-blue py-3 font-semibold text-white disabled:opacity-60">Plaatsen</button>
+                </div>
+            </form>
+        </div>
+    @endif
 
     {{-- Bevestigen voordat je een bericht verwijdert --}}
     <div x-show="deleting" x-cloak x-transition.opacity x-on:keydown.escape.window="deleting = null"

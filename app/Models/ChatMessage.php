@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -52,6 +53,16 @@ class ChatMessage extends Model
     public function replyTo(): BelongsTo
     {
         return $this->belongsTo(ChatMessage::class, 'reply_to_id');
+    }
+
+    /**
+     * De poll in dit bericht, als het een poll is.
+     *
+     * @return HasOne<ChatPoll, $this>
+     */
+    public function poll(): HasOne
+    {
+        return $this->hasOne(ChatPoll::class);
     }
 
     /**
@@ -152,9 +163,12 @@ class ChatMessage extends Model
      */
     public function excerpt(int $length = 80): string
     {
+        $poll = $this->body === null && ! $this->isDeleted() ? $this->loadMissing('poll')->poll : null;
+
         return match (true) {
             $this->isDeleted() => 'Dit bericht is verwijderd',
             $this->body !== null => Str::limit(Str::squish($this->body), $length),
+            $poll !== null => 'Poll: '.Str::limit($poll->question, $length),
             default => 'Foto',
         };
     }

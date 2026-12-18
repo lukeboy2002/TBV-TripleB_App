@@ -1,14 +1,19 @@
 <?php
 
+use App\Actions\Chat\CreateChatPoll;
 use App\Actions\Chat\DeleteChatMessage;
 use App\Actions\Chat\EditChatMessage;
 use App\Actions\Chat\SendChatMessage;
 use App\Actions\Chat\ToggleChatReaction;
+use App\Actions\Chat\VoteInChatPoll;
 use App\Events\ChatMessageDeleted;
 use App\Events\ChatMessageEdited;
 use App\Events\ChatMessageSent;
+use App\Events\ChatPollVoted;
 use App\Events\ChatReactionChanged;
 use App\Models\ChatMessage;
+use App\Models\ChatPoll;
+use App\Models\ChatPollVote;
 use App\Models\User;
 use App\Notifications\NewChatMessage;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -487,4 +492,67 @@ test('with chat notifications off you only get one when someone mentions you', f
 
     app(SendChatMessage::class)($writer, '@guus kom je ook?');
     Notification::assertSentToTimes($guus, NewChatMessage::class, 1);
+});
+
+test('a player can place a poll in the chat', function () {
+    Event::fake([ChatMessageSent::class]);
+    $player = User::factory()->player()->create();
+
+    Livewire::actingAs($player)->test('pages::chat')
+        ->call('openPollForm')
+        ->assertSee('Poll maken')
+        ->set('pollQuestion', 'Welke avond spelen we?')
+        ->call('addPollOption')
+        ->set('pollOptions', ['Dinsdag', ' Donderdag ', ''])
+        ->call('createPoll')
+        ->assertHasNoErrors()
+        ->assertSet('creatingPoll', false)
+        ->assertSee('Welke avond spelen we?')
+        ->assertSeeInOrder(['Dinsdag', 'Donderdag'])
+        ->assertSee('Kies er een');
+
+    $poll = ChatPoll::query()->sole();
+    expect($poll->options->pluck('label')->all())->toBe(['Dinsdag', 'Donderdag'])
+        ->and($poll->message->user_id)->toBe($player->id)
+        ->and($poll->message->excerpt())->toBe('Poll: Welke avond spelen we?');
+    Event::assertDispatched(ChatMessageSent::class);
+});
+
+test('a poll needs a question and at least two different options', function () {
+    $chat = Livewire::actingAs(User::factory()->player()->create())->test('pages::chat')->call('openPollForm');
+
+    $chat->set('pollOptions', ['Ja', 'Nee'])->call('createPoll')->assertHasErrors('pollQuestion');
+    $chat->set('pollQuestion', 'Kom je?')->set('pollOptions', ['Ja', ''])->call('createPoll')->assertHasErrors('pollOptions');
+    $chat->set('pollOptions', ['Ja', 'ja'])->call('createPoll')->assertHasErrors('pollOptions');
+
+    expect(ChatPoll::query()->count())->toBe(0);
+});
+
+test('voting in a poll with one choice replaces your vote, and voting again removes it', function () {
+    Event::fake([ChatPollVoted::class]);
+    $player = User::factory()->player()->create();
+    $friend = User::factory()->player()->create();
+    $message = app(CreateChatPoll::class)($friend, 'Welke avond?', ['Dinsdag', 'Donderdag']);
+    [$tuesday, $thursday] = $message->poll->options->all();
+    $chat = Livewire::actingAs($player)->test('pages::chat');
+
+    $chat->call('vote', $tuesday->id)->assertSee('1 persoon heeft gestemd');
+    $chat->call('vote', $thursday->id);
+    expect(ChatPollVote::query()->pluck('chat_poll_option_id')->all())->toBe([$thursday->id]);
+
+    $chat->call('vote', $thursday->id)->assertSee('0 mensen hebben gestemd');
+    expect(ChatPollVote::query()->count())->toBe(0);
+    Event::assertDispatchedTimes(ChatPollVoted::class, 3);
+});
+
+test('in a poll with multiple choices you can vote for more than one option', function () {
+    $player = User::factory()->player()->create();
+    $message = app(CreateChatPoll::class)($player, 'Wat eten we?', ['Pizza', 'Friet', 'Sate'], allowsMultiple: true);
+    [$pizza, $fries] = $message->poll->options->all();
+
+    app(VoteInChatPoll::class)($player, $pizza);
+    app(VoteInChatPoll::class)($player, $fries);
+
+    expect(ChatPollVote::query()->count())->toBe(2)
+        ->and($message->poll->fresh()->load('options.votes')->voterCount())->toBe(1);
 });

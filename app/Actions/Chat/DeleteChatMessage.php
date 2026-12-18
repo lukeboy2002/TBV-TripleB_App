@@ -39,6 +39,7 @@ class DeleteChatMessage
         DB::transaction(function () use ($message): void {
             $message->reactions()->delete();
             $message->starredBy()->detach();
+            $message->poll()->delete();
             $message->forceFill(['body' => null, 'image_path' => null, 'deleted_at' => now()])->save();
         });
 

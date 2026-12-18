@@ -43,7 +43,7 @@ class NewChatMessage extends Notification implements ShouldQueue
     {
         return (new WebPushMessage)
             ->title($this->mentions($notifiable) ? $this->message->user->displayName().' noemde je' : $this->message->user->displayName())
-            ->body($this->message->body !== null ? $this->message->excerpt(120) : 'Stuurde een foto')
+            ->body($this->message->image_path !== null && $this->message->body === null ? 'Stuurde een foto' : $this->message->excerpt(120))
             ->icon('/icons/icon-192.png')
             ->badge('/icons/icon-192.png')
             ->tag('tripleb-chat')
