@@ -750,7 +750,7 @@ new #[Title('Chat')] class extends Component
                 @endif
 
                 <label class="mt-4 flex cursor-pointer items-center gap-3">
-                    <input type="checkbox" wire:model="pollAllowsMultiple" class="h-5 w-5 rounded border-slate-600 bg-panel2 text-blue focus:ring-0 focus:ring-offset-0">
+                    <input type="checkbox" wire:model="pollAllowsMultiple" class="checkbox">
                     <span class="text-sm font-semibold">Meerdere keuzes toestaan</span>
                 </label>
 

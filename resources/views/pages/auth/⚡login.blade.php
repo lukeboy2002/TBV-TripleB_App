@@ -111,7 +111,7 @@ new #[Layout('layouts::guest')] #[Title('Inloggen')] class extends Component
         </div>
 
         <label class="flex items-center gap-2 text-sm text-slate-300">
-            <input wire:model="remember" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-panel2 accent-blue">
+            <input wire:model="remember" type="checkbox" class="checkbox">
             Ingelogd blijven
         </label>
 

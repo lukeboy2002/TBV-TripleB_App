@@ -78,7 +78,7 @@ new class extends Component
         <p class="mb-2 text-sm font-semibold text-slate-300">Waarvoor wil je een melding?</p>
         @foreach (User::PUSH_TYPES as $type => $pushType)
             <label wire:key="push-type-{{ $type }}" class="flex cursor-pointer items-start gap-3 rounded-2xl px-2 py-2 hover:bg-panel2">
-                <input type="checkbox" wire:model.live="preferences.{{ $type }}" class="mt-1 h-5 w-5 shrink-0 rounded border-slate-600 bg-panel2 text-blue focus:ring-0 focus:ring-offset-0">
+                <input type="checkbox" wire:model.live="preferences.{{ $type }}" class="checkbox mt-0.5">
                 <span>
                     <span class="block font-semibold">{{ $pushType['label'] }}</span>
                     <span class="block text-xs text-muted">{{ $pushType['description'] }}</span>
