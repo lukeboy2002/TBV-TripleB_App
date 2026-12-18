@@ -738,7 +738,10 @@ new #[Title('Chat')] class extends Component
                             <input wire:model="pollOptions.{{ $index }}" id="poll-option-{{ $index }}" type="text" maxlength="100" placeholder="Keuze {{ $index + 1 }}"
                                    class="min-w-0 flex-1 rounded-2xl border border-slate-700 bg-panel2 px-4 py-2.5 text-slate-100 placeholder:text-muted focus:border-blue focus:outline-none">
                             @if (count($pollOptions) > ChatPoll::MIN_OPTIONS)
-                                <button type="button" wire:click="removePollOption({{ $index }})" aria-label="Keuze {{ $index + 1 }} weghalen" class="text-muted hover:text-slate-200">✕</button>
+                                <button type="button" wire:click="removePollOption({{ $index }})" aria-label="Keuze {{ $index + 1 }} weghalen" title="Keuze weghalen"
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-panel2 text-muted transition hover:text-red-400 active:scale-90">
+                                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
                             @endif
                         </div>
                     @endforeach
