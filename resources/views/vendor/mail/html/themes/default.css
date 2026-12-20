@@ -1,0 +1,278 @@
+/* Mailopmaak van TBV-TripleB: zelfde donkere kleuren als de site en de app (ink, panel, blue). */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #071321;
+    color: #e2e8f0;
+    height: 100%;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.5;
+    text-align: left;
+}
+
+a {
+    color: #159df7;
+}
+
+a img {
+    border: none;
+}
+
+h1 {
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 0;
+    text-align: left;
+}
+
+h2 {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+h3 {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+p {
+    color: #e2e8f0;
+    font-size: 16px;
+    line-height: 1.5em;
+    margin-top: 0;
+    text-align: left;
+}
+
+p.sub {
+    font-size: 12px;
+}
+
+img {
+    max-width: 100%;
+}
+
+strong {
+    color: #ffffff;
+}
+
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #071321;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.header {
+    padding: 28px 0;
+    text-align: center;
+}
+
+.header a {
+    display: inline-block;
+    text-decoration: none;
+}
+
+.logo {
+    height: 56px;
+    max-height: 56px;
+    width: auto;
+}
+
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #071321;
+    border: hidden !important;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #132338;
+    border-color: #334155;
+    border-radius: 24px;
+    border-width: 1px;
+    border-style: solid;
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+}
+
+.inner-body a {
+    word-break: break-all;
+}
+
+.subcopy {
+    border-top: 1px solid #334155;
+    margin-top: 25px;
+    padding-top: 25px;
+}
+
+.subcopy p {
+    color: #9aacc2;
+    font-size: 14px;
+}
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+}
+
+.footer p {
+    color: #9aacc2;
+    font-size: 12px;
+    text-align: center;
+}
+
+.footer a {
+    color: #9aacc2;
+    text-decoration: underline;
+}
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #334155;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #e2e8f0;
+    font-size: 15px;
+    line-height: 18px;
+    margin: 0;
+    padding: 10px 0;
+}
+
+.content-cell {
+    max-width: 100vw;
+    padding: 32px;
+}
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 16px;
+    color: #ffffff !important;
+    display: inline-block;
+    font-weight: 700;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.button-blue,
+.button-primary {
+    background-color: #159df7;
+    border-bottom: 12px solid #159df7;
+    border-left: 24px solid #159df7;
+    border-right: 24px solid #159df7;
+    border-top: 12px solid #159df7;
+}
+
+.button-green,
+.button-success {
+    background-color: #10b981;
+    border-bottom: 12px solid #10b981;
+    border-left: 24px solid #10b981;
+    border-right: 24px solid #10b981;
+    border-top: 12px solid #10b981;
+}
+
+.button-red,
+.button-error {
+    background-color: #ef4444;
+    border-bottom: 12px solid #ef4444;
+    border-left: 24px solid #ef4444;
+    border-right: 24px solid #ef4444;
+    border-top: 12px solid #ef4444;
+}
+
+.panel {
+    border-left: #159df7 solid 4px;
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #1b2d45;
+    color: #e2e8f0;
+    padding: 16px;
+}
+
+.panel-content p {
+    color: #e2e8f0;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.break-all {
+    word-break: break-all;
+}
